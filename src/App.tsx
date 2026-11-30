@@ -20,6 +20,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { BankNodalDeskPage } from './pages/BankNodalDeskPage';
 import { I4cNationalDeskPage } from './pages/I4cNationalDeskPage';
+import { CitizenLayout } from './citizen/components/CitizenLayout';
+import { CitizenUser } from './citizen/types/citizen';
 
 import {
   ATM_LOCATIONS,
@@ -310,6 +312,31 @@ export default function App() {
   // Render Login page if logged out
   if (!currentUser) {
     return <LoginPage onLogin={(user) => setCurrentUser(user)} />;
+  }
+
+  // Render Citizen Dashboard if role is Citizen (strict role-based access separation)
+  if (currentUser.role === 'Citizen') {
+    const citizenUser: CitizenUser = {
+      id: currentUser.id,
+      name: currentUser.name,
+      email: currentUser.email,
+      phone: currentUser.phone || '+91 98765 43210',
+      role: 'Citizen',
+      createdAt: new Date().toISOString(),
+    };
+    return (
+      <CitizenLayout
+        currentUser={citizenUser}
+        onLogout={() => setCurrentUser(null)}
+        onUpdateCurrentUser={(updated) => {
+          setCurrentUser({
+            ...currentUser,
+            name: updated.name,
+            phone: updated.phone,
+          });
+        }}
+      />
+    );
   }
 
   return (

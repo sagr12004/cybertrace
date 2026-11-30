@@ -27,8 +27,9 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: 'Senior Cybercrime Investigator' | 'Cyber Fraud Analyst' | 'Bank Nodal Officer';
-  badgeNumber: string;
+  role: 'Senior Cybercrime Investigator' | 'Cyber Fraud Analyst' | 'Bank Nodal Officer' | 'I4C Administrator' | 'Citizen';
+  badgeNumber?: string;
+  phone?: string;
 }
 
 export interface Complaint {
