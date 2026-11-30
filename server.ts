@@ -21,6 +21,7 @@ import { executeWithdrawalPrediction } from './src/utils/predictionEngine';
 import { computeAccountNetwork } from './src/utils/graphAnalytics';
 import { Alert, AuditLog, Complaint, Investigation, WithdrawalPrediction } from './src/types';
 import { generateScenarioEvents, SCENARIO_METADATA, ScenarioType } from './simulator/generator';
+import { createCitizenRouter } from './src/server/citizenBackend';
 
 dotenv.config();
 
@@ -54,6 +55,40 @@ if (process.env.GEMINI_API_KEY) {
 }
 
 // ---------------- REST API ENDPOINTS ----------------
+
+// Citizen Dashboard API
+app.use(
+  '/api/citizen',
+  createCitizenRouter({
+    onComplaintCreated: (investigatorComplaint) => {
+      dbComplaints.unshift(investigatorComplaint);
+      const newInv: Investigation = {
+        id: `INV-${investigatorComplaint.id}`,
+        complaintId: investigatorComplaint.id,
+        investigatorId: CURRENT_INVESTIGATOR.id,
+        investigatorName: CURRENT_INVESTIGATOR.name,
+        status: 'Active',
+        notes: [`Initial cybercrime complaint ${investigatorComplaint.complaintNumber} lodged via Citizen Portal.`],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      dbInvestigations.unshift(newInv);
+      const newLog: AuditLog = {
+        id: `AUD-${Date.now()}`,
+        investigationId: newInv.id,
+        complaintId: investigatorComplaint.id,
+        userId: 'CITIZEN-PORTAL',
+        userName: investigatorComplaint.victimName,
+        userRole: 'Citizen' as any,
+        action: 'CITIZEN_COMPLAINT_LODGED',
+        details: `Lodged complaint ${investigatorComplaint.complaintNumber} for ₹${investigatorComplaint.fraudAmount.toLocaleString('en-IN')}`,
+        ipAddress: '10.14.22.84',
+        timestamp: new Date().toISOString(),
+      };
+      dbAuditLogs.unshift(newLog);
+    },
+  })
+);
 
 // Health check
 app.get('/api/health', (req: Request, res: Response) => {
