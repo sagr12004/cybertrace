@@ -19,9 +19,9 @@ import {
 } from './src/data/mockData';
 import { executeWithdrawalPrediction } from './src/utils/predictionEngine';
 import { computeAccountNetwork } from './src/utils/graphAnalytics';
-import { Alert, AuditLog, Complaint, Investigation, WithdrawalPrediction } from './src/types';
+import { Alert, AuditLog, Complaint, ComplaintStatus, Investigation, WithdrawalPrediction } from './src/types';
 import { generateScenarioEvents, SCENARIO_METADATA, ScenarioType } from './simulator/generator';
-import { createCitizenRouter } from './src/server/citizenBackend';
+import { citizenStore, createCitizenRouter, syncComplaintUpdateToCitizen } from './src/server/citizenBackend';
 
 dotenv.config();
 
@@ -188,12 +188,107 @@ app.get('/api/complaints/:id', (req: Request, res: Response) => {
   res.json(complaint);
 });
 
+const VALID_COMPLAINT_STATUSES: ReadonlySet<ComplaintStatus> = new Set([
+  'New',
+  'Under Review',
+  'Assigned',
+  'Under Investigation',
+  'Additional Information Required',
+  'Escalated',
+  'Resolved',
+  'Closed',
+]);
+
+const ALLOWED_COMPLAINT_UPDATE_FIELDS: ReadonlyArray<keyof Complaint> = [
+  'status',
+  'investigatorId',
+  'investigatorName',
+  'notes',
+  'crimeCategory',
+  'fraudAmount',
+  'transactionReference',
+  'suspectedAccount',
+  'suspectedAccountName',
+  'bankName',
+  'incidentLocation',
+];
+
 app.patch('/api/complaints/:id', (req: Request, res: Response) => {
+  // Reject requests carrying an authenticated Citizen session token
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    if (citizenStore.sessions.has(token)) {
+      return res.status(403).json({
+        error: 'Forbidden: Citizens are not authorized to update investigator complaint records.',
+      });
+    }
+  }
+
   const index = dbComplaints.findIndex((c) => c.id === req.params.id || c.complaintNumber === req.params.id);
   if (index === -1) {
     return res.status(404).json({ error: 'Complaint not found' });
   }
-  dbComplaints[index] = { ...dbComplaints[index], ...req.body };
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const { citizenMessage } = body;
+
+  if (body.status !== undefined) {
+    if (typeof body.status !== 'string' || !VALID_COMPLAINT_STATUSES.has(body.status as ComplaintStatus)) {
+      return res.status(400).json({ error: 'Invalid complaint status value.' });
+    }
+  }
+
+  // Explicit allowlist prevents modifying immutable fields (id, complaintNumber, victimReference, createdAt)
+  const sanitizedUpdates: Partial<Complaint> = {};
+  for (const field of ALLOWED_COMPLAINT_UPDATE_FIELDS) {
+    if (body[field] !== undefined) {
+      (sanitizedUpdates as any)[field] = body[field];
+    }
+  }
+
+  const previousStatus = dbComplaints[index].status;
+  dbComplaints[index] = {
+    ...dbComplaints[index],
+    ...sanitizedUpdates,
+  };
+
+  const statusChanged =
+    sanitizedUpdates.status !== undefined && sanitizedUpdates.status !== previousStatus;
+  const hasCitizenMessage =
+    typeof citizenMessage === 'string' && citizenMessage.trim().length > 0;
+
+  if (statusChanged || hasCitizenMessage) {
+    // Sync only status changes and explicit citizenMessage; internal investigator notes are never synced
+    syncComplaintUpdateToCitizen({
+      complaintId: dbComplaints[index].id,
+      status: statusChanged ? sanitizedUpdates.status : undefined,
+      citizenMessage: hasCitizenMessage ? citizenMessage : undefined,
+    });
+
+    const auditParts: string[] = [];
+    if (statusChanged) {
+      auditParts.push(`Status changed from ${previousStatus} to ${dbComplaints[index].status}`);
+    }
+    if (hasCitizenMessage) {
+      auditParts.push('Citizen update message dispatched');
+    }
+
+    const log: AuditLog = {
+      id: `AUD-${Date.now()}`,
+      investigationId: `INV-${dbComplaints[index].id}`,
+      complaintId: dbComplaints[index].id,
+      userId: CURRENT_INVESTIGATOR.id,
+      userName: CURRENT_INVESTIGATOR.name,
+      userRole: CURRENT_INVESTIGATOR.role,
+      action: statusChanged ? 'COMPLAINT_STATUS_UPDATED' : 'CITIZEN_UPDATE_SENT',
+      details: `${dbComplaints[index].complaintNumber}: ${auditParts.join(' • ')}`,
+      ipAddress: '10.14.22.84',
+      timestamp: new Date().toISOString(),
+    };
+    dbAuditLogs.unshift(log);
+  }
+
   res.json(dbComplaints[index]);
 });
 

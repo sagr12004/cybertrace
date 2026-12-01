@@ -203,7 +203,9 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
         {/* Vertical Stepper Timeline */}
         <div className="relative pl-6 space-y-8 before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800">
           {ALL_STAGES.map((stage, idx) => {
-            const isCompleted = idx < activeIndex || stage.status === complaint.status;
+            const matchedStep = complaint.timeline?.find((t) => t.status === stage.status);
+            const isCompleted =
+              matchedStep?.isCompleted ?? (idx < activeIndex || stage.status === complaint.status);
             const isCurrent = stage.status === complaint.status;
 
             return (
@@ -227,7 +229,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
 
                 {/* Stage Info */}
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h4
                       className={`text-xs font-bold leading-tight ${
                         isCurrent
@@ -244,9 +246,20 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
                         Current Stage
                       </span>
                     )}
+                    {matchedStep?.timestamp && (
+                      <span className="text-[10px] font-mono text-slate-400">
+                        {new Date(matchedStep.timestamp).toLocaleString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
-                    {stage.description}
+                    {matchedStep?.description || stage.description}
                   </p>
                 </div>
               </div>
@@ -270,25 +283,36 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
 
           <div className="space-y-3">
             {complaint.citizenUpdates && complaint.citizenUpdates.length > 0 ? (
-              complaint.citizenUpdates.map((upd) => (
-                <div
-                  key={upd.id}
-                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-1 text-xs"
-                >
-                  <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-                    <span>{upd.title}</span>
-                    <span className="text-[10px] text-slate-400 font-mono">
-                      {new Date(upd.date).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                      })}
-                    </span>
+              [...complaint.citizenUpdates]
+                .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+                .map((upd) => (
+                  <div
+                    key={upd.id}
+                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
+                      <div className="flex items-center gap-2">
+                        <span>{upd.title}</span>
+                        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                          {upd.status}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-mono font-normal">
+                        {new Date(upd.date).toLocaleString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {upd.message}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {upd.message}
-                  </p>
-                </div>
-              ))
+                ))
             ) : (
               <p className="text-xs text-slate-400 py-4 text-center">
                 No formal update recorded yet.

@@ -7,8 +7,10 @@ export type CrimeCategory =
 
 export type ComplaintStatus =
   | 'New'
+  | 'Under Review'
   | 'Assigned'
   | 'Under Investigation'
+  | 'Additional Information Required'
   | 'Escalated'
   | 'Resolved'
   | 'Closed';

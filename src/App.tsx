@@ -111,7 +111,7 @@ export default function App() {
       }
     }
     loadInitial();
-  }, []);
+  }, [currentUser?.id, currentUser?.role]);
 
   // Compute active prediction
   const currentPrediction =
@@ -182,6 +182,17 @@ export default function App() {
     } catch (err) {
       console.error('Failed to create complaint:', err);
     }
+  };
+
+  // Update Complaint Status & Optional Citizen Message
+  const handleUpdateComplaint = async (
+    id: string,
+    updates: Partial<Complaint> & { citizenMessage?: string }
+  ): Promise<Complaint> => {
+    const updated = await api.updateComplaint(id, updates);
+    setComplaints((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    setActiveComplaint((prev) => (prev.id === updated.id ? updated : prev));
+    return updated;
   };
 
   // Run ML Prediction Engine
@@ -394,6 +405,7 @@ export default function App() {
               onSelectComplaint={(c) => setActiveComplaint(c)}
               onOpenNewComplaintModal={() => setIsNewComplaintOpen(true)}
               onNavigateTab={setCurrentTab}
+              onUpdateComplaint={handleUpdateComplaint}
             />
           )}
 

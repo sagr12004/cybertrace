@@ -38,8 +38,10 @@ export const CitizenLayout: React.FC<CitizenLayoutProps> = ({
     resolved: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
+    setError(null);
     try {
       const [compList, notifList, statData] = await Promise.all([
         citizenApi.getComplaints(),
@@ -49,8 +51,8 @@ export const CitizenLayout: React.FC<CitizenLayoutProps> = ({
       setComplaints(compList);
       setNotifications(notifList);
       setStats(statData);
-    } catch (err) {
-      console.warn('Citizen API initial fetch fallback:', err);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to load latest complaint updates.');
     } finally {
       setLoading(false);
     }
@@ -64,8 +66,23 @@ export const CitizenLayout: React.FC<CitizenLayoutProps> = ({
     if (complaintId) {
       setSelectedComplaintId(complaintId);
       setCurrentTab('complaint_details');
+      citizenApi
+        .getComplaintById(complaintId)
+        .then((fresh) => {
+          setComplaints((prev) => {
+            const exists = prev.some((c) => c.id === fresh.id);
+            return exists ? prev.map((c) => (c.id === fresh.id ? fresh : c)) : [fresh, ...prev];
+          });
+        })
+        .catch(() => {
+          // fallback to existing state if offline
+        });
+      loadData();
     } else {
       setCurrentTab(tab);
+      if (tab === 'dashboard' || tab === 'complaints' || tab === 'notifications') {
+        loadData();
+      }
     }
   };
 
@@ -107,6 +124,24 @@ export const CitizenLayout: React.FC<CitizenLayoutProps> = ({
 
         {/* Citizen Main Page View */}
         <main className="flex-1 overflow-y-auto bg-slate-50/70 dark:bg-[#060a12] transition-colors duration-300">
+          {error && (
+            <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center justify-between">
+              <span>{error}</span>
+              <button
+                onClick={loadData}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-500 transition-colors"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loading && complaints.length === 0 ? (
+            <div className="p-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              Loading your complaints and notifications...
+            </div>
+          ) : (
+            <>
           {currentTab === 'dashboard' && (
             <CitizenDashboard
               user={currentUser}
@@ -153,6 +188,8 @@ export const CitizenLayout: React.FC<CitizenLayoutProps> = ({
               onUpdateUser={onUpdateCurrentUser}
               onLogout={onLogout}
             />
+          )}
+            </>
           )}
         </main>
       </div>
