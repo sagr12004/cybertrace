@@ -95,19 +95,26 @@ export const api = {
     );
   },
 
-  async updateComplaint(id: string, updates: Partial<Complaint>): Promise<Complaint> {
-    return fetchWithFallback<Complaint>(
-      `/api/complaints/${id}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates),
-      },
-      {
-        ...(INITIAL_COMPLAINTS.find((c) => c.id === id) || INITIAL_COMPLAINTS[0]),
-        ...updates,
+  async updateComplaint(
+    id: string,
+    updates: Partial<Complaint> & { citizenMessage?: string }
+  ): Promise<Complaint> {
+    const res = await fetch(`/api/complaints/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    });
+    if (!res.ok) {
+      let errMsg = `Failed to update complaint (${res.status})`;
+      try {
+        const errBody = await res.json();
+        if (errBody?.error) errMsg = errBody.error;
+      } catch {
+        // ignore JSON parse errors
       }
-    );
+      throw new Error(errMsg);
+    }
+    return await res.json();
   },
 
   // Transactions

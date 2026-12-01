@@ -14,8 +14,22 @@ import {
   UserCheck,
   ChevronRight,
   ExternalLink,
+  Send,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import { Complaint, CrimeCategory, ComplaintStatus } from '../types';
+
+const SUPPORTED_STATUSES: ComplaintStatus[] = [
+  'New',
+  'Under Review',
+  'Assigned',
+  'Under Investigation',
+  'Additional Information Required',
+  'Escalated',
+  'Resolved',
+  'Closed',
+];
 
 interface ComplaintsPageProps {
   complaints: Complaint[];
@@ -23,6 +37,10 @@ interface ComplaintsPageProps {
   onSelectComplaint: (complaint: Complaint) => void;
   onOpenNewComplaintModal: () => void;
   onNavigateTab: (tab: any) => void;
+  onUpdateComplaint?: (
+    id: string,
+    updates: Partial<Complaint> & { citizenMessage?: string }
+  ) => Promise<Complaint>;
 }
 
 export const ComplaintsPage: React.FC<ComplaintsPageProps> = ({
@@ -31,11 +49,59 @@ export const ComplaintsPage: React.FC<ComplaintsPageProps> = ({
   onSelectComplaint,
   onOpenNewComplaintModal,
   onNavigateTab,
+  onUpdateComplaint,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [selectedDetail, setSelectedDetail] = useState<Complaint | null>(null);
+  const [editStatus, setEditStatus] = useState<ComplaintStatus>('New');
+  const [citizenMessage, setCitizenMessage] = useState('');
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [updateSuccess, setUpdateSuccess] = useState<string | null>(null);
+
+  const openDetailModal = (complaint: Complaint) => {
+    setSelectedDetail(complaint);
+    setEditStatus(complaint.status);
+    setCitizenMessage('');
+    setUpdateError(null);
+    setUpdateSuccess(null);
+  };
+
+  const handleSaveUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDetail || !onUpdateComplaint) return;
+
+    const trimmedMsg = citizenMessage.trim();
+    if (editStatus === selectedDetail.status && !trimmedMsg) {
+      setUpdateError('Please change the status or enter a message for the citizen.');
+      return;
+    }
+
+    setIsUpdating(true);
+    setUpdateError(null);
+    setUpdateSuccess(null);
+
+    try {
+      const updated = await onUpdateComplaint(selectedDetail.id, {
+        status: editStatus,
+        ...(trimmedMsg ? { citizenMessage: trimmedMsg } : {}),
+      });
+      setSelectedDetail(updated);
+      setEditStatus(updated.status);
+      setCitizenMessage('');
+      setUpdateSuccess(
+        trimmedMsg
+          ? 'Complaint status updated and message sent to citizen.'
+          : `Complaint status updated to "${updated.status}".`
+      );
+    } catch (err: any) {
+      setUpdateError(err?.message || 'Failed to update complaint. Please try again.');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   const filtered = complaints.filter((c) => {
     if (categoryFilter !== 'ALL' && c.crimeCategory !== categoryFilter) return false;
@@ -116,10 +182,13 @@ export const ComplaintsPage: React.FC<ComplaintsPageProps> = ({
           >
             <option value="ALL">All Statuses</option>
             <option value="New">New</option>
+            <option value="Under Review">Under Review</option>
             <option value="Assigned">Assigned</option>
             <option value="Under Investigation">Under Investigation</option>
+            <option value="Additional Information Required">Additional Information Required</option>
             <option value="Escalated">Escalated</option>
             <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
           </select>
         </div>
       </div>
@@ -199,7 +268,7 @@ export const ComplaintsPage: React.FC<ComplaintsPageProps> = ({
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
-                          onClick={() => setSelectedDetail(complaint)}
+                          onClick={() => openDetailModal(complaint)}
                           className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
                           title="View Case Details"
                         >
@@ -277,10 +346,78 @@ export const ComplaintsPage: React.FC<ComplaintsPageProps> = ({
 
             <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl text-xs border border-blue-100 dark:border-blue-900/60">
               <div className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold uppercase mb-1">
-                Modus Operandi Notes
+                Modus Operandi Notes (Internal)
               </div>
               <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{selectedDetail.notes}</p>
             </div>
+
+            {onUpdateComplaint && (
+              <form
+                onSubmit={handleSaveUpdate}
+                className="p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 space-y-3 text-xs"
+              >
+                <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Update Status &amp; Notify Citizen
+                </div>
+
+                {updateError && (
+                  <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                    <span>{updateError}</span>
+                  </div>
+                )}
+
+                {updateSuccess && (
+                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                    <span>{updateSuccess}</span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Complaint Status
+                  </label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as ComplaintStatus)}
+                    disabled={isUpdating}
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                  >
+                    {SUPPORTED_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Message to Citizen (Optional — Visible in Citizen Portal)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={citizenMessage}
+                    onChange={(e) => setCitizenMessage(e.target.value)}
+                    disabled={isUpdating}
+                    placeholder="Enter an official status update or request for additional documents..."
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isUpdating}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition-all"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{isUpdating ? 'Updating...' : 'Update & Notify Citizen'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <button

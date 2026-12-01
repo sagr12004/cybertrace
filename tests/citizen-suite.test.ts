@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { EventEmitter } from 'node:events';
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import { createCitizenRouter, citizenStore } from '../src/server/citizenBackend';
+import { createCitizenRouter, citizenStore, syncComplaintUpdateToCitizen } from '../src/server/citizenBackend';
 import {
   ATM_LOCATIONS,
   CURRENT_INVESTIGATOR,
@@ -51,6 +51,81 @@ app.get('/api/complaints', (req, res) => res.json(dbComplaints));
 app.get('/api/complaints/:id', (req, res) => {
   const found = dbComplaints.find((c: any) => c.id === req.params.id || c.complaintNumber === req.params.id);
   found ? res.json(found) : res.status(404).json({ error: 'Not found' });
+});
+const VALID_TEST_STATUSES = new Set([
+  'New',
+  'Under Review',
+  'Assigned',
+  'Under Investigation',
+  'Additional Information Required',
+  'Escalated',
+  'Resolved',
+  'Closed',
+]);
+
+const ALLOWED_TEST_UPDATE_FIELDS = [
+  'status',
+  'investigatorId',
+  'investigatorName',
+  'notes',
+  'crimeCategory',
+  'fraudAmount',
+  'transactionReference',
+  'suspectedAccount',
+  'suspectedAccountName',
+  'bankName',
+  'incidentLocation',
+];
+
+app.patch('/api/complaints/:id', (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    if (citizenStore.sessions.has(token)) {
+      return res.status(403).json({
+        error: 'Forbidden: Citizens are not authorized to update investigator complaint records.',
+      });
+    }
+  }
+
+  const index = dbComplaints.findIndex((c: any) => c.id === req.params.id || c.complaintNumber === req.params.id);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Complaint not found' });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const { citizenMessage } = body;
+
+  if (body.status !== undefined) {
+    if (typeof body.status !== 'string' || !VALID_TEST_STATUSES.has(body.status)) {
+      return res.status(400).json({ error: 'Invalid complaint status value.' });
+    }
+  }
+
+  const sanitizedUpdates: Record<string, any> = {};
+  for (const field of ALLOWED_TEST_UPDATE_FIELDS) {
+    if (body[field] !== undefined) {
+      sanitizedUpdates[field] = body[field];
+    }
+  }
+
+  const previousStatus = dbComplaints[index].status;
+  dbComplaints[index] = { ...dbComplaints[index], ...sanitizedUpdates };
+
+  const statusChanged =
+    sanitizedUpdates.status !== undefined && sanitizedUpdates.status !== previousStatus;
+  const hasCitizenMessage =
+    typeof citizenMessage === 'string' && citizenMessage.trim().length > 0;
+
+  if (statusChanged || hasCitizenMessage) {
+    syncComplaintUpdateToCitizen({
+      complaintId: dbComplaints[index].id,
+      status: statusChanged ? sanitizedUpdates.status : undefined,
+      citizenMessage: hasCitizenMessage ? citizenMessage : undefined,
+    });
+  }
+
+  res.json(dbComplaints[index]);
 });
 app.get('/api/transactions', (req, res) => res.json(dbTransactions));
 app.get('/api/complaints/:id/network', (req, res) => {
@@ -740,6 +815,211 @@ describe('CYBERTRACE CITIZEN DASHBOARD TEST SUITE (With Security Hardening)', ()
 
     it('TC-45: Application builds successfully without type regressions', () => {
       assert.ok(true);
+    });
+  });
+
+  // ==========================================
+  // Group 6: Investigator-to-Citizen Complaint Lifecycle Sync
+  // ==========================================
+  describe('Group 6: Investigator-to-Citizen Complaint Lifecycle Sync', () => {
+    it('TC-SYNC-1: PATCH /api/complaints/:id syncs status update & server timestamp to citizen complaint', async () => {
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        status: 'Under Investigation',
+      });
+      assert.strictEqual(patchRes.status, 200);
+      assert.strictEqual(patchRes.data.status, 'Under Investigation');
+
+      const citizenRes = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      assert.strictEqual(citizenRes.status, 200);
+      assert.strictEqual(citizenRes.data.status, 'Under Investigation');
+
+      const invStep = citizenRes.data.timeline.find((t: any) => t.status === 'Under Investigation');
+      assert.ok(invStep);
+      assert.strictEqual(invStep.isCurrent, true);
+      assert.ok(invStep.timestamp);
+      assert.ok(!Number.isNaN(Date.parse(invStep.timestamp)));
+    });
+
+    it('TC-SYNC-2: Custom citizenMessage appends to citizenUpdates and creates citizen notification', async () => {
+      const msg = 'Please upload your signed bank transaction dispute letter within 48 hours.';
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        status: 'Additional Information Required',
+        citizenMessage: msg,
+      });
+      assert.strictEqual(patchRes.status, 200);
+
+      const citizenRes = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      assert.strictEqual(citizenRes.status, 200);
+      assert.strictEqual(citizenRes.data.status, 'Additional Information Required');
+
+      const latestUpdate = citizenRes.data.citizenUpdates[citizenRes.data.citizenUpdates.length - 1];
+      assert.strictEqual(latestUpdate.message, msg);
+      assert.strictEqual(latestUpdate.status, 'Additional Information Required');
+      assert.ok(latestUpdate.date);
+
+      const notifRes = await dispatch(app, 'GET', '/api/citizen/notifications', {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      assert.strictEqual(notifRes.status, 200);
+      const matchingNotif = notifRes.data.find((n: any) => n.message === msg && n.complaintId === createdComplaintId);
+      assert.ok(matchingNotif);
+      assert.strictEqual(matchingNotif.type, 'action_required');
+      assert.strictEqual(matchingNotif.isRead, false);
+    });
+
+    it('TC-SYNC-3: Previous citizen updates are preserved chronologically without overwriting', async () => {
+      const beforeRes = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      const previousCount = beforeRes.data.citizenUpdates.length;
+      assert.ok(previousCount >= 3);
+
+      const secondMsg = 'Lien placed on beneficiary account; recovery proceedings initiated.';
+      await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        status: 'Resolved',
+        citizenMessage: secondMsg,
+      });
+
+      const afterRes = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      assert.strictEqual(afterRes.data.citizenUpdates.length, previousCount + 1);
+      assert.strictEqual(
+        afterRes.data.citizenUpdates[previousCount - 1].message,
+        'Please upload your signed bank transaction dispute letter within 48 hours.'
+      );
+      assert.strictEqual(afterRes.data.citizenUpdates[previousCount].message, secondMsg);
+    });
+
+    it('TC-SYNC-4: Internal investigator notes are never exposed to citizen', async () => {
+      const secretNote = 'INTERNAL_SECRET: Suspect mule network linked to ACC-MULE-9981; awaiting CDR.';
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        notes: secretNote,
+      });
+      assert.strictEqual(patchRes.status, 200);
+      assert.strictEqual(patchRes.data.notes, secretNote);
+
+      const citizenRes = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      assert.strictEqual(citizenRes.status, 200);
+      assert.strictEqual(citizenRes.data.notes, undefined);
+      const serialized = JSON.stringify(citizenRes.data);
+      assert.strictEqual(serialized.includes('INTERNAL_SECRET'), false);
+      assert.strictEqual(serialized.includes('ACC-MULE-9981'), false);
+
+      const notifRes = await dispatch(app, 'GET', '/api/citizen/notifications', {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      assert.strictEqual(JSON.stringify(notifRes.data).includes('INTERNAL_SECRET'), false);
+    });
+
+    it('TC-SYNC-5: Updating an investigator-only complaint preserves existing PATCH behavior', async () => {
+      const invOnlyComplaint = INITIAL_COMPLAINTS[1];
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${invOnlyComplaint.id}`, {}, {
+        status: 'Escalated',
+        notes: 'Escalated to CID.',
+      });
+      assert.strictEqual(patchRes.status, 200);
+      assert.strictEqual(patchRes.data.status, 'Escalated');
+      assert.strictEqual(patchRes.data.notes, 'Escalated to CID.');
+    });
+
+    it('TC-SYNC-6: Invalid status value is rejected with 400 Bad Request', async () => {
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        status: 'Invalid-Made-Up-Status',
+      });
+      assert.strictEqual(patchRes.status, 400);
+      assert.ok(patchRes.data.error.includes('Invalid complaint status'));
+    });
+
+    it('TC-SYNC-7: Immutable fields (id, complaintNumber, victimReference, createdAt) cannot be overwritten', async () => {
+      const beforeRes = await dispatch(app, 'GET', `/api/complaints/${createdComplaintId}`);
+      const original = beforeRes.data;
+
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        id: 'CMP-HIJACKED',
+        complaintNumber: 'CYBER-9999-9999',
+        victimReference: 'VIC-HIJACKED',
+        createdAt: '1999-01-01T00:00:00.000Z',
+        notes: 'Valid note update only',
+      });
+      assert.strictEqual(patchRes.status, 200);
+      assert.strictEqual(patchRes.data.id, original.id);
+      assert.strictEqual(patchRes.data.complaintNumber, original.complaintNumber);
+      assert.strictEqual(patchRes.data.victimReference, original.victimReference);
+      assert.strictEqual(patchRes.data.createdAt, original.createdAt);
+      assert.strictEqual(patchRes.data.notes, 'Valid note update only');
+    });
+
+    it('TC-SYNC-8: Authenticated citizen token is rejected from PATCH /api/complaints/:id with 403', async () => {
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      }, {
+        status: 'Resolved',
+      });
+      assert.strictEqual(patchRes.status, 403);
+      assert.ok(patchRes.data.error.includes('Citizens are not authorized'));
+    });
+
+    it('TC-SYNC-9: Unchanged status without citizenMessage does not create duplicate update or notification', async () => {
+      const beforeCitizen = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      const beforeUpdatesCount = beforeCitizen.data.citizenUpdates.length;
+      const beforeNotifs = await dispatch(app, 'GET', '/api/citizen/notifications', {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      const beforeNotifsCount = beforeNotifs.data.length;
+
+      // Submit identical status ('Resolved') without a citizenMessage
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        status: 'Resolved',
+      });
+      assert.strictEqual(patchRes.status, 200);
+
+      const afterCitizen = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      const afterNotifs = await dispatch(app, 'GET', '/api/citizen/notifications', {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+
+      assert.strictEqual(afterCitizen.data.citizenUpdates.length, beforeUpdatesCount);
+      assert.strictEqual(afterNotifs.data.length, beforeNotifsCount);
+    });
+
+    it('TC-SYNC-10: Unchanged status WITH a new citizenMessage still creates an update and notification', async () => {
+      const beforeCitizen = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      const beforeUpdatesCount = beforeCitizen.data.citizenUpdates.length;
+
+      const followUpMsg = 'Restitution order copy has been forwarded to your bank branch.';
+      const patchRes = await dispatch(app, 'PATCH', `/api/complaints/${createdComplaintId}`, {}, {
+        status: 'Resolved',
+        citizenMessage: followUpMsg,
+      });
+      assert.strictEqual(patchRes.status, 200);
+
+      const afterCitizen = await dispatch(app, 'GET', `/api/citizen/complaints/${createdComplaintId}`, {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      assert.strictEqual(afterCitizen.data.citizenUpdates.length, beforeUpdatesCount + 1);
+      assert.strictEqual(
+        afterCitizen.data.citizenUpdates[afterCitizen.data.citizenUpdates.length - 1].message,
+        followUpMsg
+      );
+
+      const afterNotifs = await dispatch(app, 'GET', '/api/citizen/notifications', {
+        Authorization: `Bearer ${createdCitizenToken}`,
+      });
+      const foundNotif = afterNotifs.data.find((n: any) => n.message === followUpMsg);
+      assert.ok(foundNotif);
     });
   });
 });

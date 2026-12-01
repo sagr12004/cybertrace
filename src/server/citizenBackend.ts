@@ -3,11 +3,12 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import {
   CitizenComplaint,
+  CitizenComplaintStatus,
   CitizenNotification,
   CitizenUser,
   CitizenTimelineStep,
 } from '../citizen/types/citizen';
-import { Complaint, Investigation, AuditLog } from '../types';
+import { Complaint, ComplaintStatus } from '../types';
 
 export interface CitizenBackendStore {
   users: (CitizenUser & { passwordHash: string; isDemo?: boolean })[];
@@ -674,4 +675,174 @@ export function createCitizenRouter(options?: {
   });
 
   return router;
+}
+
+const STATUS_STAGE_ORDER: CitizenComplaintStatus[] = [
+  'Submitted',
+  'Received',
+  'Under Review',
+  'Assigned',
+  'Under Investigation',
+  'Additional Information Required',
+  'Resolved',
+  'Closed',
+];
+
+const STATUS_STAGE_LABELS: Record<CitizenComplaintStatus, { label: string; description: string }> = {
+  Submitted: {
+    label: 'Complaint Submitted',
+    description: 'Complaint registered online with official reference.',
+  },
+  Received: {
+    label: 'Acknowledged by Cyber Cell',
+    description: 'Complaint verified and acknowledged by Cybercrime Police.',
+  },
+  'Under Review': {
+    label: 'Initial Triage & Assessment',
+    description: 'Preliminary review and bank transaction verification underway.',
+  },
+  Assigned: {
+    label: 'Assigned to Investigating Officer',
+    description: 'Assigned to designated cybercrime investigating unit.',
+  },
+  'Under Investigation': {
+    label: 'Active Fund Trail Tracing',
+    description: 'Active investigation and banking liaison underway.',
+  },
+  'Additional Information Required': {
+    label: 'Additional Information Required',
+    description: 'Investigating officer requested clarification or supporting documents.',
+  },
+  Resolved: {
+    label: 'Resolution / Recovery',
+    description: 'Complaint resolved or restitution/lien action completed.',
+  },
+  Closed: {
+    label: 'Case Closed',
+    description: 'Final closure report recorded.',
+  },
+};
+
+export function mapInvestigatorStatusToCitizenStatus(status: ComplaintStatus): CitizenComplaintStatus {
+  switch (status) {
+    case 'New':
+      return 'Submitted';
+    case 'Escalated':
+      return 'Under Investigation';
+    case 'Under Review':
+    case 'Assigned':
+    case 'Under Investigation':
+    case 'Additional Information Required':
+    case 'Resolved':
+    case 'Closed':
+      return status;
+    default:
+      return 'Under Review';
+  }
+}
+
+/**
+ * Synchronizes an investigator's status change and/or citizen-visible message
+ * to the corresponding citizen complaint, preserving all prior updates and
+ * creating a citizen notification. Internal investigator notes are never synced.
+ */
+export function syncComplaintUpdateToCitizen(params: {
+  complaintId: string;
+  status?: ComplaintStatus;
+  citizenMessage?: string;
+}): CitizenComplaint | null {
+  const citizenComplaint = citizenStore.complaints.find(
+    (c) => c.id === params.complaintId || c.complaintNumber === params.complaintId
+  );
+
+  if (!citizenComplaint) {
+    return null;
+  }
+
+  const trimmedMessage = typeof params.citizenMessage === 'string' ? params.citizenMessage.trim() : '';
+  const hasStatusUpdate = Boolean(params.status);
+
+  if (!hasStatusUpdate && !trimmedMessage) {
+    return citizenComplaint;
+  }
+
+  const now = new Date().toISOString();
+  const nextStatus = params.status
+    ? mapInvestigatorStatusToCitizenStatus(params.status)
+    : citizenComplaint.status;
+
+  citizenComplaint.status = nextStatus;
+  citizenComplaint.updatedAt = now;
+
+  // Update timeline stages without losing earlier timestamps
+  const nextStageIndex = STATUS_STAGE_ORDER.indexOf(nextStatus);
+  const existingStep = citizenComplaint.timeline.find((step) => step.status === nextStatus);
+
+  if (!existingStep) {
+    const meta = STATUS_STAGE_LABELS[nextStatus];
+    citizenComplaint.timeline.push({
+      status: nextStatus,
+      label: meta.label,
+      description: trimmedMessage || meta.description,
+      timestamp: now,
+      isCurrent: true,
+      isCompleted: true,
+    });
+  }
+
+  citizenComplaint.timeline = citizenComplaint.timeline.map((step) => {
+    const stepIndex = STATUS_STAGE_ORDER.indexOf(step.status);
+    const isTarget = step.status === nextStatus;
+    const isPrior = nextStageIndex >= 0 && stepIndex >= 0 && stepIndex < nextStageIndex;
+
+    return {
+      ...step,
+      isCurrent: isTarget,
+      isCompleted: step.isCompleted || isTarget || isPrior,
+      timestamp: isTarget ? now : step.timestamp,
+      description: isTarget && trimmedMessage ? trimmedMessage : step.description,
+    };
+  });
+
+  // Determine update title & message (never expose internal investigator notes)
+  const updateTitle = hasStatusUpdate
+    ? `Status Updated: ${nextStatus}`
+    : 'Official Update from Investigating Officer';
+  const updateMessage =
+    trimmedMessage ||
+    `Your complaint ${citizenComplaint.complaintNumber} status has been updated to ${nextStatus}.`;
+
+  // Append to citizenUpdates chronologically without overwriting previous entries
+  if (!Array.isArray(citizenComplaint.citizenUpdates)) {
+    citizenComplaint.citizenUpdates = [];
+  }
+  citizenComplaint.citizenUpdates.push({
+    id: `UPD-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    date: now,
+    title: updateTitle,
+    message: updateMessage,
+    status: nextStatus,
+  });
+
+  // Create notification in the existing citizen notification system
+  const notifType: CitizenNotification['type'] =
+    nextStatus === 'Additional Information Required'
+      ? 'action_required'
+      : nextStatus === 'Resolved' || nextStatus === 'Closed'
+      ? 'resolved'
+      : 'status_change';
+
+  citizenStore.notifications.unshift({
+    id: `NOTIF-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    citizenId: citizenComplaint.citizenId,
+    complaintId: citizenComplaint.id,
+    complaintNumber: citizenComplaint.complaintNumber,
+    title: updateTitle,
+    message: updateMessage,
+    type: notifType,
+    isRead: false,
+    createdAt: now,
+  });
+
+  return citizenComplaint;
 }
