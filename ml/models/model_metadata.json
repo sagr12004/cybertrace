@@ -1,9 +1,19 @@
 {
-  "model_name": "CyberTrace-SpatialEnsemble-Ranker",
-  "version": "1.4.0-sih",
-  "algorithm": "GradientBoosting + Sigmoid Calibration",
-  "trained_date": "2026-09-26 21:01:24",
-  "training_samples": 1456,
+  "model_name": "FinTrace-Synthetic-Candidate-Ranker",
+  "version": "1.5.0-research",
+  "algorithm": "GradientBoostingClassifier + sigmoid probability calibration",
+  "trained_date_utc": "2026-12-09T13:02:08.707713+00:00",
+  "dataset": {
+    "generator": "synthetic_bengaluru_atm_v1",
+    "seed": 42,
+    "total_cases": 150,
+    "train_cases": 97,
+    "validation_cases": 22,
+    "test_cases_reserved": 31,
+    "candidates_per_case": 16
+  },
+  "training_samples": 1552,
+  "training_positive_cases": 97,
   "feature_count": 15,
   "features": [
     "dist_to_incident_km",
@@ -24,59 +34,59 @@
   ],
   "top_features": [
     {
-      "feature": "cctv_vulnerability_score",
-      "importance_pct": 22.14
-    },
-    {
       "feature": "atm_fraud_hist_count",
-      "importance_pct": 20.09
-    },
-    {
-      "feature": "atm_cashout_density_cluster",
-      "importance_pct": 16.39
-    },
-    {
-      "feature": "dist_to_incident_km",
-      "importance_pct": 16.15
+      "importance_pct": 38.13
     },
     {
       "feature": "dist_to_mule_branch_km",
-      "importance_pct": 13.58
+      "importance_pct": 19.8
+    },
+    {
+      "feature": "cctv_vulnerability_score",
+      "importance_pct": 16.99
+    },
+    {
+      "feature": "dist_to_incident_km",
+      "importance_pct": 13.84
     },
     {
       "feature": "hour_cos",
-      "importance_pct": 4.26
+      "importance_pct": 4.37
     },
     {
       "feature": "hour_sin",
-      "importance_pct": 2.5
-    },
-    {
-      "feature": "cash_reserve_ratio",
-      "importance_pct": 2.31
+      "importance_pct": 2.47
     },
     {
       "feature": "log_fraud_amount",
-      "importance_pct": 1.44
+      "importance_pct": 1.25
+    },
+    {
+      "feature": "cash_reserve_ratio",
+      "importance_pct": 1.19
     },
     {
       "feature": "hop_count",
-      "importance_pct": 1.04
+      "importance_pct": 1.1
+    },
+    {
+      "feature": "velocity_rapid",
+      "importance_pct": 0.74
     },
     {
       "feature": "is_night_window",
-      "importance_pct": 0.11
-    },
-    {
-      "feature": "corridor_alignment_score",
-      "importance_pct": 0.0
+      "importance_pct": 0.13
     },
     {
       "feature": "is_24_7",
       "importance_pct": 0.0
     },
     {
-      "feature": "velocity_rapid",
+      "feature": "corridor_alignment_score",
+      "importance_pct": 0.0
+    },
+    {
+      "feature": "atm_cashout_density_cluster",
       "importance_pct": 0.0
     },
     {
@@ -84,12 +94,12 @@
       "importance_pct": 0.0
     }
   ],
-  "validation_brier_score": 0.0387,
-  "lead_time_horizons": [
-    "<= 30 mins",
-    "30-60 mins",
-    "60-180 mins",
-    "> 180 mins"
-  ],
-  "status": "Production-Ready"
+  "validation_brier_score": 0.025383,
+  "model_sha256": "3d58f3a1f97a4a51b6f3ec5d8f2ef90795c73ed1a0a6cce4166e0234cab279fb",
+  "lead_time_model": {
+    "trained": true,
+    "used_by_current_cli": false,
+    "note": "Retained in bundle for compatibility; not evaluated as an active inference component."
+  },
+  "status": "Research prototype; synthetic data only; not validated for operational use"
 }

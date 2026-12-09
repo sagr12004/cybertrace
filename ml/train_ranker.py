@@ -111,8 +111,9 @@ def train_and_export(dataset=None, seed=DEFAULT_DATASET_SEED):
         n_estimators=40, max_depth=3, random_state=seed
     )
     hazard_model.fit(np.asarray(X_hazard, dtype=float), np.asarray(y_hazard, dtype=int))
-
+    base_gbm.fit(X_train, y_train)
     bundle = {
+            
         "ranker": calibrated_ranker,
         "base_gbm": base_gbm,
         "hazard_model": hazard_model,

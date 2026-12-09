@@ -1,57 +1,74 @@
 {
-  "evaluation_protocol": "Chronological Walk-Forward Leakage-Safe Split",
-  "dataset_split": {
+  "project": "FinTrace",
+  "evaluation_protocol": "Chronological holdout: fit on training cases, use validation for diagnostics, evaluate once on the final test cases",
+  "data_scope": "Synthetic Bengaluru ATM simulator; not real financial data",
+  "dataset": {
+    "generator": "synthetic_bengaluru_atm_v1",
+    "seed": 42,
     "total_cases": 150,
     "train_cases": 97,
-    "val_cases": 22,
-    "test_cases": 31
+    "validation_cases": 22,
+    "test_cases": 31,
+    "candidates_per_case": 16
   },
-  "evaluation_timestamp": "2026-09-26T21:12:01.276731",
+  "random_baseline_seed": 2026,
+  "model": {
+    "version": "1.5.0-research",
+    "sha256": "3d58f3a1f97a4a51b6f3ec5d8f2ef90795c73ed1a0a6cce4166e0234cab279fb",
+    "training_samples": 1552
+  },
+  "evaluation_timestamp_utc": "2026-12-09T13:02:08.839956+00:00",
   "benchmarks": {
     "Random Baseline": {
-      "Precision@1": 0.0,
-      "Precision@3": 0.129,
-      "Precision@5": 0.3871,
-      "Precision@10": 0.6774,
-      "Precision@15": 0.9355,
-      "MRR": 0.1785,
-      "MeanRank": 8.0
+      "HitRate@1": 0.0645,
+      "HitRate@3": 0.129,
+      "HitRate@5": 0.1935,
+      "HitRate@10": 0.7097,
+      "HitRate@15": 0.9677,
+      "MRR": 0.1917,
+      "MeanRank": 8.6774,
+      "test_cases": 31
     },
     "Proximity Baseline": {
-      "Precision@1": 0.1613,
-      "Precision@3": 0.5161,
-      "Precision@5": 0.7419,
-      "Precision@10": 1.0,
-      "Precision@15": 1.0,
+      "HitRate@1": 0.1613,
+      "HitRate@3": 0.5161,
+      "HitRate@5": 0.7419,
+      "HitRate@10": 1.0,
+      "HitRate@15": 1.0,
       "MRR": 0.4312,
-      "MeanRank": 3.39
+      "MeanRank": 3.3871,
+      "test_cases": 31
     },
     "Historical Hotspot Baseline": {
-      "Precision@1": 0.5806,
-      "Precision@3": 0.8387,
-      "Precision@5": 0.9677,
-      "Precision@10": 1.0,
-      "Precision@15": 1.0,
+      "HitRate@1": 0.5806,
+      "HitRate@3": 0.8387,
+      "HitRate@5": 0.9677,
+      "HitRate@10": 1.0,
+      "HitRate@15": 1.0,
       "MRR": 0.7172,
-      "MeanRank": 2.03
+      "MeanRank": 2.0323,
+      "test_cases": 31
     },
-    "CyberTrace ML Ranker": {
-      "Precision@1": 0.6774,
-      "Precision@3": 1.0,
-      "Precision@5": 1.0,
-      "Precision@10": 1.0,
-      "Precision@15": 1.0,
-      "MRR": 0.828,
-      "MeanRank": 1.39,
-      "BrierScore": 0.0307
+    "FinTrace ML Ranker": {
+      "HitRate@1": 0.6452,
+      "HitRate@3": 0.9677,
+      "HitRate@5": 1.0,
+      "HitRate@10": 1.0,
+      "HitRate@15": 1.0,
+      "MRR": 0.786,
+      "MeanRank": 1.6129,
+      "test_cases": 31,
+      "BrierScore": 0.035243
     }
   },
-  "lead_time_distribution": {
-    "median_minutes": 81,
-    "p25_minutes": 45,
-    "p75_minutes": 105,
-    "min_minutes": 20,
-    "max_minutes": 147
+  "simulator_lead_time_summary": {
+    "summary_type": "simulator_generated_labels_not_model_predictions",
+    "median_minutes": 81.0,
+    "p25_minutes": 45.5,
+    "p75_minutes": 105.5,
+    "min_minutes": 20.0,
+    "max_minutes": 147.0
   },
-  "verdict": "ML Ranker statistically outperforms Random, Proximity, and Historical Hotspot baselines."
+  "interpretation": "Descriptive metrics on one synthetic run. Synthetic labels share construction factors with model inputs; no real-world validity or statistical significance is established.",
+  "statistical_significance_tested": false
 }
