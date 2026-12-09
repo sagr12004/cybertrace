@@ -187,24 +187,24 @@ The candidate ranker orders ATMs by predicted positive-class probability. The te
 
 ## Current benchmark
 
-The repository contains a stored evaluation report for 150 synthetic cases, split by the evaluation script into 97 training, 22 validation, and 31 test cases. **This report is not yet a reproducible, end-to-end experiment.** A source-code audit found that the evaluation script loads an existing model artifact rather than training a model on the 97 cases declared in that evaluation split. The training script separately generates 140 cases and uses 91 cases for training (65% of 140); the checked-in model metadata records 1,456 candidate rows, which is consistent with 91 cases multiplied by 16 ATM candidates.
+The previous checked-in report is a **legacy, provisional artifact**. Its 150-case metadata described a 97/22/31 split, but source inspection showed that the evaluator loaded a model trained separately on 91 cases from a 140-case dataset. Its reported values must not be treated as the output of the current pipeline.
 
-The stored report contains the following metrics:
+The training and evaluation scripts have now been aligned around one deterministic 150-case dataset (seed 42) and a chronological 97/22/31 split. The evaluator now trains from the 97-case training partition, retains the 22-case validation partition for diagnostics, and evaluates the final 31 cases. The random baseline has its own fixed seed. The evaluator writes a fresh report with a model SHA-256 hash and explicit synthetic-data caveats when run locally.
 
-| Method | Precision@1 | Precision@3 | Precision@5 | MRR | Mean rank |
-|---|---:|---:|---:|---:|---:|
-| Random baseline | 0.00% | 12.90% | 38.71% | 0.1785 | 8.00 |
-| Spatial proximity | 16.13% | 51.61% | 74.19% | 0.4312 | 3.39 |
-| Historical hotspot | 58.06% | 83.87% | 96.77% | 0.7172 | 2.03 |
-| Stored ML ranker result | **67.74%** | **100.00%** | **100.00%** | **0.8280** | **1.39** |
+**Metric definition:** because each complaint has exactly one simulator-designated relevant ATM, the quantity computed by the evaluator as the fraction of cases whose relevant ATM appears in the top (k) is a *Hit Rate@k* (equivalently Recall@k for one relevant item), not conventional Precision@k. The revised evaluator uses the more accurate HitRate@k name.
 
-These are values copied from the checked-in report, not results independently reproduced during the current audit. They must be treated as provisional until the training and evaluation scripts are aligned, the exact model artifact is identified, and the experiment is rerun from a clean environment. The random baseline is also unseeded in the evaluation script, so its result is not guaranteed to repeat.
+**Synthetic-label limitation:** the simulator still generates designated ATMs using a rule involving proximity, CCTV vulnerability, historical incident counts, and random noise. Some of these signals overlap with model inputs. This remains a simulator-recovery experiment, not independent validation of real-world cash-out behaviour.
 
-**Synthetic-label limitation:** the simulator chooses the designated ATM using proximity, CCTV vulnerability, historical fraud count, and random noise. The ranker receives overlapping features, including incident distance, CCTV vulnerability, historical count, and a density value derived from historical count. The benchmark therefore measures recovery of the simulator's rule, not independently observed real-world cash-out behaviour.
+**Important:** the fresh benchmark has not yet been executed in a clean environment, so no new performance numbers are claimed here. To run it from the repository root:
 
-**Other implementation caveats:** the feature extractor sets the rapid-velocity feature to 1 whenever at least two transactions are present, regardless of their actual time gaps; the generated cases always contain at least two transactions. The random-forest lead-time model is trained and exported, but the current prediction CLI does not call it; its displayed time-horizon probabilities are hard-coded from the rapid-velocity flag. Consequently, the stored lead-time distribution is a simulator-generated label summary, not evidence of lead-time prediction accuracy.
+```powershell
+py -m pip install numpy scikit-learn
+py ml/evaluate.py
+```
 
-See [the experimental validation audit](docs/EXPERIMENTAL_VALIDATION_AUDIT.md) for the source-level findings and the work required before publication.
+The command trains the model and writes `ml/models/model_metadata.json`, `ml/models/ranker_pipeline.pkl`, `ml/models/standalone_weights.json`, and `ml/evaluation_report.json`. Review the resulting model hash and report before using any metrics in the paper.
+
+See [the experimental validation audit](docs/EXPERIMENTAL_VALIDATION_AUDIT.md) for findings, code changes, and remaining publication work.
 ---
 
 ## Data, privacy, and limitations
