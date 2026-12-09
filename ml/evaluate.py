@@ -121,7 +121,7 @@ def evaluate_suite():
         rank_array = np.asarray(ranks, dtype=float)
         results[method] = {
             **{
-                f"Precision@{k}": round(float(np.mean(rank_array <= k)), 4)
+                f"HitRate@{k}": round(float(np.mean(rank_array <= k)), 4)
                 for k in k_values
             },
             "MRR": round(float(np.mean(1.0 / rank_array)), 4),
