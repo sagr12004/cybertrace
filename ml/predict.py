@@ -1,5 +1,5 @@
 """
-CyberTrace AI - Candidate Ranking & Hazard Inference CLI (SIH 2026 / PS 26184)
+FinTrace - Candidate Ranking Inference CLI
 Accepts JSON case & candidate payload and returns Top-K calibrated predictions.
 """
 
@@ -172,10 +172,11 @@ def score_candidates(
         "candidateAtms": scored_candidates[:5],
         "allRankedCandidates": scored_candidates,
         "modelMetadata": {
-            "model": "CyberTrace-SpatialEnsemble-Ranker",
-            "version": "1.4.0-sih",
+            "model": "FinTrace-Synthetic-Candidate-Ranker",
+            "version": bundle.get("version", "unknown") if bundle else "heuristic-fallback",
             "calibration": "Sigmoid-Platt",
-            "topFeature": "cctv_vulnerability_score"
+            "topFeature": "cctv_vulnerability_score",
+            "timeHorizonPredictionType": "heuristic_not_model_prediction"
         }
     }
 
