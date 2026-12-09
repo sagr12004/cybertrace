@@ -4,7 +4,7 @@ Leakage-safe spatial, temporal, physical, and syndicate graph feature extraction
 """
 
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Tuple
 
 # Known reference coordinates for incident areas
@@ -145,7 +145,12 @@ def extract_features(
         timestamp = txn.get('transactionTimestamp', txn.get('timestamp'))
         if timestamp:
             try:
-                timestamps.append(datetime.fromisoformat(str(timestamp).replace('Z', '+00:00')))
+                parsed = datetime.fromisoformat(str(timestamp).replace('Z', '+00:00'))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                else:
+                    parsed = parsed.astimezone(timezone.utc)
+                timestamps.append(parsed)
             except ValueError:
                 continue
     timestamps.sort()
