@@ -153,24 +153,24 @@ A separate RandomForestClassifier with 40 estimators and maximum depth 3 is trai
 
 ### E. Baselines and Evaluation Measures
 
-The evaluation script compares four ranking methods: random ordering, ascending distance from the incident, descending historical-hotspot score, and the learned classifier. Ranking metrics include Precision@1, Precision@3, Precision@5, Precision@10, mean reciprocal rank, and mean rank. A Brier score is calculated for the learned model's candidate-level probabilities.
+The evaluation script compares four ranking methods: random ordering, ascending distance from the incident, descending historical-hotspot score, and the learned classifier. The evaluator reports HitRate@1, HitRate@3, HitRate@5, HitRate@10, mean reciprocal rank, and mean rank. HitRate@k is the fraction of complaints for which the single simulator-designated relevant ATM appears in the top k; it is not conventional Precision@k. A Brier score is calculated for the learned model's candidate-level probabilities.
 
-The current evaluation code uses an unseeded call to Python's global random shuffle for the random baseline after dataset generation. Consequently, the random baseline may vary between executions unless the random state is controlled. More importantly, the evaluator loads a pre-existing model bundle, so the report's split metadata does not describe the training provenance of that model. Reproducible evaluation should seed all random number generators, train and evaluate from one shared dataset/split definition, and record software versions, model artifact hashes, and dataset-generation parameters.
+The original checked-in evaluation code used an unseeded global shuffle and loaded a pre-existing model bundle. The pipeline has since been revised: the evaluator now creates one deterministic 150-case dataset, uses the shared chronological 97/22/31 split, trains on the 97 training cases, and uses a dedicated random-baseline seed. The fresh run records the model SHA-256 hash and dataset parameters. These changes have been committed, but the revised experiment has not yet been executed in a clean environment; therefore, the legacy table below is retained only as historical repository output and is not a result of the revised pipeline.
 
 ## VI. EXPERIMENTAL RESULTS
 
 ### A. Ranking Performance
 
-The checked-in evaluation report contains the following results for the 31-case test partition.
+The legacy checked-in evaluation report contained the following results for a 31-case test partition. These values predate the corrected train/evaluation pipeline and must not be cited as results of the revised experiment.
 
-| Method | P@1 | P@3 | P@5 | P@10 | MRR | Mean rank |
+| Method | Legacy HitRate@1 | Legacy HitRate@3 | Legacy HitRate@5 | Legacy HitRate@10 | MRR | Mean rank |
 |---|---:|---:|---:|---:|---:|---:|
 | Random baseline | 0.00% | 12.90% | 38.71% | 67.74% | 0.1785 | 8.00 |
 | Spatial proximity | 16.13% | 51.61% | 74.19% | 100.00% | 0.4312 | 3.39 |
 | Historical hotspot | 58.06% | 83.87% | 96.77% | 100.00% | 0.7172 | 2.03 |
 | Learned ranker | **67.74%** | **100.00%** | **100.00%** | **100.00%** | **0.8280** | **1.39** |
 
-The learned ranker places the simulator-designated candidate first in 21 of the 31 test cases (67.74%). It places the designated candidate within the top three for all 31 cases. The historical-hotspot baseline places it first in 18 of 31 cases (58.06%) and within the top five in 30 of 31 cases (96.77%). The learned ranker therefore improves the observed top-one and reciprocal-rank measures over the stored historical baseline on this benchmark.
+Under the legacy report, the stored ranker placed the simulator-designated candidate first in 21 of 31 cases and within the top three in all 31 cases. These historical values are not independently reproduced and should not be interpreted as a validated comparison.
 
 ### B. Probability and Lead-Time Artifacts
 
@@ -200,7 +200,7 @@ Finally, the current evaluation report's claim of statistical outperformance is 
 
 ## VIII. CONCLUSION AND FUTURE WORK
 
-This paper has described FinTrace, a prototype that combines transaction-network investigation with machine-learning ranking of candidate ATM locations. The implementation links a React and TypeScript client with an Express backend, graph analysis utilities, a Python feature and model pipeline, and geospatial presentation. The candidate ranker implementation defines fifteen features and a calibrated gradient-boosting classifier. The checked-in evaluation artifact records Precision@1 of 67.74%, Precision@3 and Precision@5 of 100%, and an MRR of 0.828 on a 31-case synthetic test set. However, the model's training provenance does not match the 97-case training split recorded by the evaluator: metadata indicates 91 training cases (1,456 candidate rows). These stored values are therefore provisional and must be reproduced after aligning training and evaluation before they can be presented as validated experimental results.
+This paper has described FinTrace, a prototype that combines transaction-network investigation with machine-learning ranking of candidate ATM locations. The implementation links a React and TypeScript client with an Express backend, graph analysis utilities, a Python feature and model pipeline, and geospatial presentation. The candidate ranker implementation defines fifteen features and a calibrated gradient-boosting classifier. The training and evaluation code has been aligned to a shared deterministic chronological split, and the evaluator now fits a fresh model from the corresponding training partition before scoring the held-out test cases. However, the corrected experiment has not yet been executed and independently checked. Accordingly, this draft does not report new performance figures; the legacy metrics remain historical artifacts only.
 
 The results are preliminary. Because the simulator's label-generation process uses factors represented in the model features, and because the test partition is small, the reported performance should be interpreted only as a controlled synthetic demonstration. It does not establish effectiveness on real financial crime cases.
 
@@ -217,8 +217,8 @@ Future work will focus on independently sourced and appropriately governed datas
 ## AUTHOR CHECKLIST BEFORE SUBMISSION
 
 - [ ] Confirm author names, department, institution, and corresponding email.
-- [ ] Re-run the training and evaluation scripts from a clean environment.
-- [ ] Fix random seeding for every baseline and repeat the benchmark over multiple seeds.
+- [ ] Run the revised `py ml/evaluate.py` pipeline from a clean environment and review the generated report.
+- [x] Add a dedicated fixed seed for the random baseline.\n- [ ] Repeat the benchmark over multiple dataset seeds.
 - [ ] Audit synthetic label construction and all feature values available at the prediction cutoff.
 - [ ] Add confidence intervals and a larger independent test set if possible.
 - [ ] Evaluate the lead-time classifier separately using appropriate metrics.
