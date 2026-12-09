@@ -1,13 +1,13 @@
 # FinTrace Experimental Validation Audit
 
-**Status:** Source-level audit in progress  
+**Status:** Source-level audit completed; runtime reproduction pending  
 **Target branch:** `main`  
 **Scope:** ML dataset generation, feature extraction, model training, inference, and stored evaluation report  
 **Important:** This document records code-inspection findings. No benchmark was executed or independently reproduced as part of this audit.
 
 ## 1. Executive summary
 
-The current repository contains a useful synthetic ATM candidate-ranking prototype, but its stored benchmark is not yet a reproducible end-to-end experiment. The main issue is a mismatch between the training and evaluation scripts: the evaluator reports a 150-case split of 97/22/31 but loads a pre-existing model; the training script separately trains on 91 cases from a 140-case dataset.
+The original repository contained a training/evaluation mismatch. The code has now been revised so both scripts use one deterministic 150-case dataset and the same chronological 97/22/31 split. The evaluator trains a fresh model on the 97 training cases before evaluating on the 31 held-out cases. Runtime execution and independent reproduction are still pending.
 
 The synthetic labels are generated from factors that overlap with model inputs. As a result, strong ranking metrics demonstrate recovery of the simulator's own scoring rule, not validated prediction of real-world cash-out behaviour.
 
@@ -15,11 +15,11 @@ The synthetic labels are generated from factors that overlap with model inputs. 
 
 | ID | Finding | Evidence in repository | Research impact |
 |---|---|---|---|
-| F-01 | Training/evaluation split mismatch | `ml/train_ranker.py` generates 140 cases and uses 65% = 91 training cases. `ml/evaluate.py` generates 150 cases, reports 97/22/31, and loads an existing model without fitting on those 97 cases. | The stored evaluation split does not identify the training provenance of the evaluated model. |
-| F-02 | Metadata supports 91 training cases | `ml/models/model_metadata.json` records 1,456 training samples. The dataset has 16 candidates per case; 1,456 / 16 = 91. | Consistent with F-01; not consistent with 97 cases × 16 candidates = 1,552 rows. |
+| F-01 | Training/evaluation split mismatch | Corrected in code: both scripts now use the shared 150-case generator and chronological 97/22/31 split; the evaluator calls training on that exact dataset before test evaluation. | Runtime verification remains pending. |
+| F-02 | Legacy model metadata | The checked-in pickle and metadata remain from the prior 91-case training run until `py ml/evaluate.py` is executed. The revised training script will regenerate metadata with 97 training cases and 1,552 candidate rows. | Do not use legacy model artifacts with the revised source code. |
 | F-03 | Synthetic labels overlap with features | `ml/dataset.py` selects the designated ATM using proximity, CCTV vulnerability, historical fraud count, and Gaussian noise. `ml/features.py` exposes incident distance, CCTV vulnerability, historical count, and a density feature derived from historical count. | Circularity / target-construction bias; benchmark primarily tests whether the model learns the simulator rule. |
-| F-04 | Random baseline is not reproducibly seeded | `ml/evaluate.py` calls `random.shuffle` for each random baseline case without setting a dedicated seed in the evaluation routine. | Random baseline can vary between runs. |
-| F-05 | Velocity feature does not measure actual speed in this dataset | `ml/features.py` sets `velocity_rapid = 1` whenever at least two transactions exist. `ml/dataset.py` generates 2–4 transactions for every case. | The feature is constant for generated cases and does not distinguish rapid from slow transfer sequences. |
+| F-04 | Random baseline is not reproducibly seeded | Corrected in code: evaluation now uses a dedicated `random.Random(2026)` instance. | Exact run remains pending. |
+| F-05 | Velocity feature did not measure actual speed | Corrected in code: the feature is derived from sorted transaction timestamps and a ten-minute inter-hop threshold; timezone-aware and naive timestamps are normalised to UTC for comparison. | Unit/runtime tests still required. |
 | F-06 | Incident and branch distances are redundant in synthetic data | `ml/dataset.py` sets `suspectedBranchArea` to the same incident area used to generate `incidentLat` / `incidentLng`. | The two distance features are effectively duplicate signals in this benchmark. |
 | F-07 | Lead-time model is trained but not used by current CLI inference | `ml/train_ranker.py` trains and exports `hazard_model`; `ml/predict.py` does not call it and instead returns fixed probability values based on `rapidVelocity`. | Do not claim current CLI uses the random-forest hazard model or that lead-time prediction has been evaluated. |
 | F-08 | Static historical fallback is a potential provenance issue | `ml/features.py` falls back to `historicalFraudIncidentCount` when no pre-cutoff withdrawal records are found. | Need to establish when and how this static value would be known in a real deployment. |
@@ -39,20 +39,30 @@ The checked-in `ml/evaluation_report.json` records the following metrics for its
 
 These values are transcribed from the checked-in JSON file. They have not been reproduced during this audit and should not be described as validated or statistically significant.
 
-## 4. Required work before publication
+## 4. Implemented code changes
 
-1. Make training and evaluation consume the same generated dataset and one explicit chronological split object.
-2. Train the ranker only on the training partition; use validation data only for model selection/calibration decisions; evaluate once on the untouched test partition.
-3. Export metadata containing dataset seed, case counts, split boundaries, feature schema version, package versions, and model artifact hash.
-4. Seed the random baseline independently and record the seed.
-5. Correct the velocity feature to calculate actual transaction-time intervals and define the threshold in advance.
+1. Added shared dataset defaults and a reusable chronological split helper (150 cases; 97 train, 22 validation, 31 test).
+2. Changed evaluation to train on the same dataset/split it evaluates, rather than loading an unrelated old model.
+3. Added dataset seed, split counts, candidate count, training row count, and model SHA-256 to generated metadata/report.
+4. Added a dedicated random-baseline seed.
+5. Derived transaction velocity from actual timestamp gaps with a documented ten-minute threshold.
+6. Removed the derived historical-count fallback for the cash-out density feature; it now defaults to zero unless an explicit cluster-density field is supplied.
+7. Marked the lead-time classifier as trained but unused by the current CLI; the time-horizon output is explicitly identified as heuristic.
+8. Changed the evaluation metric label to HitRate@k, matching the implemented fraction of test cases with the relevant candidate in the top k.
+
+## 5. Remaining work before publication
+
+1. Execute `py ml/evaluate.py` in a clean environment and resolve any runtime/dependency issues.
+2. Add automated tests for deterministic dataset generation, chronological split sizes, velocity extraction, and report schema.
+3. Record exact package versions and rerun with multiple dataset seeds.
+4. Avoid duplicating incident and branch distance when source locations are identical, or document their intended separate semantics when independent coordinates exist.
 6. Avoid duplicating incident and branch distance when the source locations are identical; alternatively document why both are meaningful when independent coordinates exist.
 7. Design a less circular synthetic label mechanism or add an independently sourced, appropriately governed dataset. Keep synthetic results explicitly separate from real-world validation.
 8. Either connect the trained lead-time classifier to inference and evaluate it with suitable held-out metrics, or label current displayed time probabilities as heuristic and do not claim learned hazard prediction.
 9. Add repeated-seed experiments, confidence intervals, and a pre-specified statistical comparison if making comparative performance claims.
 10. Re-run all experiments from a clean environment and preserve the generated report, configuration, model hash, and exact command output.
 
-## 5. Current research claims to avoid
+## 6. Current research claims to avoid
 
 - “Production-ready model.”
 - “Statistically significant improvement.”
@@ -61,6 +71,6 @@ These values are transcribed from the checked-in JSON file. They have not been r
 - “81-minute predicted lead time”; 81 minutes is a simulator-generated median in the stored report.
 - “Random-forest lead-time predictions” in the current CLI response; current inference uses fixed heuristics.
 
-## 6. Scope and safety
+## 7. Scope and safety
 
 The project is an investigative decision-support prototype. Candidate scores are not proof of wrongdoing and must not automatically trigger account freezes, enforcement action, or other consequential decisions. Any use with real personal or financial data requires appropriate authorization, privacy controls, access restrictions, retention limits, and human review.
