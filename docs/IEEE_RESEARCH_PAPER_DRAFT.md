@@ -1,4 +1,4 @@
-# CyberTrace AI: A Graph-Based and Machine-Learning Framework for Predictive ATM Cash-Out Risk Assessment in Multi-Hop Cyber-Fraud Investigations
+# FinTrace: A Graph-Based and Machine-Learning Framework for Predictive ATM Cash-Out Risk Assessment in Multi-Hop Cyber-Fraud Investigations
 
 **Research manuscript draft — IEEE-style structure**
 
@@ -210,7 +210,7 @@ Future work will focus on independently sourced and appropriately governed datas
 
 [1] B. Deprez, T. Vanderschueren, B. Baesens, T. Verdonck, and W. Verbeke, “Network Analytics for Anti-money Laundering—A Systematic Literature Review and Experimental Evaluation,” *INFORMS Journal on Data Science*, vol. 5, no. 2, pp. 119–154, 2026. doi: 10.1287/ijds.2024.0042.
 
-[2] M. Weber, G. Domeniconi, J. Chen, D. K. I. Weidele, C. Bellei, T. Robinson, and C. E. Leiserson, “Anti-Money Laundering in Bitcoin: Experimenting with Graph Convolutional Networks for Financial Forensics,” in *Proc. 25th ACM SIGKDD Int. Conf. Knowledge Discovery & Data Mining*, 2019, pp. 1954–1964.
+[2] M. Weber, G. Domeniconi, J. Chen, D. K. I. Weidele, C. Bellei, T. Robinson, and C. E. Leiserson, “Anti-Money Laundering in Bitcoin: Experimenting with Graph Convolutional Networks for Financial Forensics,” arXiv:1908.02591, 2019. doi: 10.48550/arXiv.1908.02591.
 
 [3] Y. Elmougy and L. Liu, “Demystifying Fraudulent Transactions and Illicit Nodes in the Bitcoin Network for Financial Forensics,” in *Proc. 29th ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD ’23)*, 2023, pp. 3979–3990, doi: 10.1145/3580305.3599803.
 
