@@ -187,19 +187,24 @@ The candidate ranker orders ATMs by predicted positive-class probability. The te
 
 ## Current benchmark
 
-The repository contains a generated benchmark of 150 synthetic cases, divided chronologically into 97 training cases, 22 validation cases, and 31 test cases. The evaluation compares the learned ranker with random ordering, spatial proximity, and historical-hotspot baselines.
+The repository contains a stored evaluation report for 150 synthetic cases, split by the evaluation script into 97 training, 22 validation, and 31 test cases. **This report is not yet a reproducible, end-to-end experiment.** A source-code audit found that the evaluation script loads an existing model artifact rather than training a model on the 97 cases declared in that evaluation split. The training script separately generates 140 cases and uses 91 cases for training (65% of 140); the checked-in model metadata records 1,456 candidate rows, which is consistent with 91 cases multiplied by 16 ATM candidates.
+
+The stored report contains the following metrics:
 
 | Method | Precision@1 | Precision@3 | Precision@5 | MRR | Mean rank |
 |---|---:|---:|---:|---:|---:|
 | Random baseline | 0.00% | 12.90% | 38.71% | 0.1785 | 8.00 |
 | Spatial proximity | 16.13% | 51.61% | 74.19% | 0.4312 | 3.39 |
 | Historical hotspot | 58.06% | 83.87% | 96.77% | 0.7172 | 2.03 |
-| FinTrace ML ranker | **67.74%** | **100.00%** | **100.00%** | **0.8280** | **1.39** |
+| Stored ML ranker result | **67.74%** | **100.00%** | **100.00%** | **0.8280** | **1.39** |
 
-The stored evaluation report also records a Brier score of 0.0307 and a synthetic lead-time distribution with a median of 81 minutes (25th percentile: 45 minutes; 75th percentile: 105 minutes).
+These are values copied from the checked-in report, not results independently reproduced during the current audit. They must be treated as provisional until the training and evaluation scripts are aligned, the exact model artifact is identified, and the experiment is rerun from a clean environment. The random baseline is also unseeded in the evaluation script, so its result is not guaranteed to repeat.
 
-**How to interpret these results:** Precision@K in this evaluation is the proportion of test cases for which the simulator's designated candidate ATM appears within the top K ranked candidates. The benchmark is generated from the project's synthetic simulator and contains only 31 test cases. These figures describe performance on that generated benchmark; they do not establish real-world predictive accuracy, operational lead time, or performance on live bank data. The result should be reproduced and the simulator's label-generation and feature-cutoff logic reviewed before publication.
+**Synthetic-label limitation:** the simulator chooses the designated ATM using proximity, CCTV vulnerability, historical fraud count, and random noise. The ranker receives overlapping features, including incident distance, CCTV vulnerability, historical count, and a density value derived from historical count. The benchmark therefore measures recovery of the simulator's rule, not independently observed real-world cash-out behaviour.
 
+**Other implementation caveats:** the feature extractor sets the rapid-velocity feature to 1 whenever at least two transactions are present, regardless of their actual time gaps; the generated cases always contain at least two transactions. The random-forest lead-time model is trained and exported, but the current prediction CLI does not call it; its displayed time-horizon probabilities are hard-coded from the rapid-velocity flag. Consequently, the stored lead-time distribution is a simulator-generated label summary, not evidence of lead-time prediction accuracy.
+
+See [the experimental validation audit](docs/EXPERIMENTAL_VALIDATION_AUDIT.md) for the source-level findings and the work required before publication.
 ---
 
 ## Data, privacy, and limitations
