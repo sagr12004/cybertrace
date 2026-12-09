@@ -1,5 +1,5 @@
 """
-CyberTrace AI - Chronological Benchmark Dataset Generator (SIH 2026)
+FinTrace - Deterministic Synthetic Benchmark Dataset Generator
 Generates leakage-safe historical case-candidate pairs with ground-truth cashouts.
 """
 
@@ -12,6 +12,23 @@ from typing import List, Dict, Any, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from features import extract_features, AREA_COORDINATES
+
+DEFAULT_NUM_CASES = 150
+DEFAULT_DATASET_SEED = 42
+TRAIN_FRACTION = 0.65
+VALIDATION_FRACTION = 0.15
+
+
+def chronological_split(cases):
+    """Return chronological train, validation, and test partitions."""
+    n_total = len(cases)
+    n_train = int(n_total * TRAIN_FRACTION)
+    n_validation = int(n_total * VALIDATION_FRACTION)
+    return (
+        cases[:n_train],
+        cases[n_train:n_train + n_validation],
+        cases[n_train + n_validation:],
+    )
 
 # Realistic ATM locations in Bengaluru
 SEED_ATMS = [
@@ -33,13 +50,13 @@ SEED_ATMS = [
     {"id": "ATM-HEB-01", "atmCode": "SBI-HEB-006", "name": "SBI Hebbal Flyover Junction", "area": "Hebbal", "latitude": 13.0358, "longitude": 77.5970, "cctvHealthScore": 60, "cashReserves": 420000, "historicalFraudIncidentCount": 8, "is24x7": True},
 ]
 
-def generate_synthetic_benchmark_dataset(num_cases: int = 120, seed: int = 42) -> List[Dict[str, Any]]:
+def generate_synthetic_benchmark_dataset(num_cases: int = DEFAULT_NUM_CASES, seed: int = DEFAULT_DATASET_SEED) -> List[Dict[str, Any]]:
     """
     Generates a deterministic, reproducible series of historical cybercrime complaints,
     each with candidate ATM ranking sets and ground truth liquidation ATM labels.
     Chronologically sorted from past to present.
     """
-    random.seed(seed)
+    rng = random.Random(seed)
     base_time = datetime.datetime(2026, 1, 1, 9, 0, 0)
     cases = []
     
@@ -52,16 +69,16 @@ def generate_synthetic_benchmark_dataset(num_cases: int = 120, seed: int = 42) -
     for i in range(num_cases):
         case_id = f"CMP-BENCH-{i+1:04d}"
         # Advance time chronologically (12-36 hours per case)
-        delta_hours = random.uniform(8.0, 32.0)
+        delta_hours = rng.uniform(8.0, 32.0)
         base_time += datetime.timedelta(hours=delta_hours)
         case_time_iso = base_time.isoformat()
         
-        crime_cat = random.choice(crime_types)
-        inc_area = random.choice(areas[:8]) # Focus on primary areas
+        crime_cat = rng.choice(crime_types)
+        inc_area = rng.choice(areas[:8]) # Focus on primary areas
         inc_lat, inc_lng = AREA_COORDINATES[inc_area]
         
-        fraud_amount = round(random.choice([15000, 25000, 48000, 75000, 120000, 250000, 480000]), -2)
-        mule_acc = f"ACC-MULE-{random.randint(1000, 9999)}"
+        fraud_amount = round(rng.choice([15000, 25000, 48000, 75000, 120000, 250000, 480000]), -2)
+        mule_acc = f"ACC-MULE-{rng.randint(1000, 9999)}"
         
         # Determine likely true liquidation ATM based on domain physics:
         # Fraudsters prefer: 1) Within 1-4km of corridor, 2) Poor CCTV, 3) High cash reserves, 4) Repeat syndicate pattern
@@ -73,14 +90,14 @@ def generate_synthetic_benchmark_dataset(num_cases: int = 120, seed: int = 42) -
             hist_bias = atm['historicalFraudIncidentCount'] / 20.0
             proximity_factor = max(0.0, 1.0 - (dist / 15.0))
             
-            ground_truth_logit = 2.5 * proximity_factor + 2.0 * cctv_vuln + 1.8 * hist_bias + random.gauss(0, 0.3)
+            ground_truth_logit = 2.5 * proximity_factor + 2.0 * cctv_vuln + 1.8 * hist_bias + rng.gauss(0, 0.3)
             candidate_scores.append((ground_truth_logit, atm))
             
         candidate_scores.sort(key=lambda x: x[0], reverse=True)
         true_atm = candidate_scores[0][1]
         
         # Cashout time after complaint (between 15 min to 180 min)
-        lead_time_min = int(random.uniform(20, 150))
+        lead_time_min = int(rng.uniform(20, 150))
         cashout_time = base_time + datetime.timedelta(minutes=lead_time_min)
         
         # Record into historical log (only available for FUTURE cases after cashout_time)
@@ -95,12 +112,12 @@ def generate_synthetic_benchmark_dataset(num_cases: int = 120, seed: int = 42) -
         })
         
         # Transactions multi-hop trail
-        hop_count = random.choice([2, 3, 4])
+        hop_count = rng.choice([2, 3, 4])
         txns = []
-        rapid_velocity = random.random() < 0.65
-        curr_t = base_time - datetime.timedelta(minutes=random.randint(30, 90))
+        rapid_velocity = rng.random() < 0.65
+        curr_t = base_time - datetime.timedelta(minutes=rng.randint(30, 90))
         for h in range(hop_count):
-            curr_t += datetime.timedelta(minutes=random.randint(2, 6) if rapid_velocity else random.randint(15, 45))
+            curr_t += datetime.timedelta(minutes=rng.randint(2, 6) if rapid_velocity else rng.randint(15, 45))
             txns.append({
                 "transactionId": f"TXN-{i+1}-{h+1}",
                 "complaintId": case_id,
@@ -131,7 +148,7 @@ def generate_synthetic_benchmark_dataset(num_cases: int = 120, seed: int = 42) -
         
         # Candidate set for this case (all seed ATMs)
         candidates = list(SEED_ATMS)
-        random.shuffle(candidates)
+        rng.shuffle(candidates)
         
         cases.append({
             "complaint": complaint,
