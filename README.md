@@ -1,339 +1,383 @@
-# CyberTrace AI: Predictive Analytics & Multi-Hop Money-Trail Forensic Platform
+# FinTrace
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-19.0-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Python](https://img.shields.io/badge/Python-3.14_|_Scikit--Learn-3776AB?logo=python&logoColor=white)](https://scikit-learn.org/)
-[![Express](https://img.shields.io/badge/Express-4.21-000000?logo=express&logoColor=white)](https://expressjs.com/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.0-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Maps-199900?logo=leaflet&logoColor=white)](https://leafletjs.com/)
-[![React Flow](https://img.shields.io/badge/React_Flow-Topology_Graphs-FF0072)](https://reactflow.dev/)
-[![Gemini](https://img.shields.io/badge/Gemini_3.8_Flash-AI_Copilot-8E75FF?logo=google&logoColor=white)](https://ai.google.dev/)
-[![Unlazy Verified](https://img.shields.io/badge/Unlazy_Discipline-14%2F14_Gates_Met-10B981?logo=checkmarx&logoColor=white)](./GATES.md)
+**Financial Crime Investigation and Predictive Cash-Out Risk Analysis Platform**
 
-> **Smart India Hackathon (SIH) — Problem Statement PS 26184 / SIH26184**  
-> **Predictive Analytics Framework for Cybercrime Complaints**  
-> An end-to-end, multi-agency cyber intelligence platform designed for Indian Law Enforcement Agencies (State Cyber Cells, CID, I4C) and Banking Vigilance Desks. Tracks multi-hop UPI/IMPS mule networks, predicts physical ATM cashout corridors using calibrated Machine Learning rankers, issues statutory Section 91 & 102 CrPC legal freezes, and automates real-time CFCFRMS lien-marking within the critical golden hour.
+FinTrace is a research-oriented platform for exploring how transaction-network analysis, machine learning, geospatial visualization, and case-management workflows can support the investigation of suspected digital financial fraud.
+
+The project brings together multi-hop transaction tracing, account-network analysis, candidate ATM risk ranking, complaint and investigation workflows, and an optional AI-assisted case summary interface. It is designed as an investigative decision-support prototype: predictions are leads for human review, not proof of criminal activity or instructions to take enforcement action.
+
+> **Project identity:** This repository was previously presented as CyberTrace AI. The product and research direction are now presented as **FinTrace**. The repository URL and some internal source-code identifiers may continue to use the legacy CyberTrace name while the project is updated incrementally.
 
 ---
 
-## Table of Contents
-1. [Executive Summary & Problem Statement](#1-executive-summary--problem-statement)
-2. [Platform Architecture & Data Flow](#2-platform-architecture--data-flow)
-3. [Core Modules & Operational Desks](#3-core-modules--operational-desks)
-   - [1. Executive Command Overview](#1-executive-command-overview)
-   - [2. Bank Nodal Officer Desk (CFCFRMS / S.102 CrPC)](#2-bank-nodal-officer-desk-cfcfrms--s102-crpc)
-   - [3. National I4C Coordinator Desk (Inter-State Flow)](#3-national-i4c-coordinator-desk-inter-state-flow)
-   - [4. NCRP Incident Intake & Triage](#4-ncrp-incident-intake--triage)
-   - [5. Multi-Hop Money Trail & Layering Visualizer](#5-multi-hop-money-trail--layering-visualizer)
-   - [6. Mule Network Topology & Centrality Analytics](#6-mule-network-topology--centrality-analytics)
-   - [7. Machine Learning ATM Withdrawal Predictor](#7-machine-learning-atm-withdrawal-predictor)
-   - [8. Geospatial GIS & Heatmap Risk Visualizer](#8-geospatial-gis--heatmap-risk-visualizer)
-   - [9. Real-Time Alert Dispatch & Patrol Coordination](#9-real-time-alert-dispatch--patrol-coordination)
-   - [10. Investigation Casefile & Legal Freezes](#10-investigation-casefile--legal-freezes)
-   - [11. Court-Ready Evidentiary Dossier & FIR Generator](#11-court-ready-evidentiary-dossier--fir-generator)
-   - [12. Bharat-Chain Consortium Forensic Ledger](#12-bharat-chain-consortium-forensic-ledger)
-   - [13. AI Forensic Copilot (Gemini 3.8 Flash)](#13-ai-forensic-copilot-gemini-38-flash)
-4. [Machine Learning & Leakage-Safe Evaluation Suite](#4-machine-learning--leakage-safe-evaluation-suite)
-   - [Feature Engineering Pipeline](#feature-engineering-pipeline)
-   - [Walk-Forward Chronological Validation Results](#walk-forward-chronological-validation-results)
-5. [Controllable Synthetic Event Stream Simulator](#5-controllable-synthetic-event-stream-simulator)
-6. [Complete REST API Reference](#6-complete-rest-api-reference)
-7. [Installation & Verification Guide](#7-installation--verification-guide)
-8. [5-Minute SIH Jury Demonstration Script](#8-5-minute-sih-jury-demonstration-script)
-9. [Ethical Notice & Synthetic Data Provenance](#9-ethical-notice--synthetic-data-provenance)
+## Table of contents
+
+- [Objectives](#objectives)
+- [Key capabilities](#key-capabilities)
+- [System architecture](#system-architecture)
+- [Technology stack](#technology-stack)
+- [Machine-learning approach](#machine-learning-approach)
+- [Current benchmark](#current-benchmark)
+- [Data, privacy, and limitations](#data-privacy-and-limitations)
+- [Getting started](#getting-started)
+- [Environment configuration](#environment-configuration)
+- [API overview](#api-overview)
+- [Research direction](#research-direction)
+- [Repository structure](#repository-structure)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
-## 1. Executive Summary & Problem Statement
+## Objectives
 
-Financial fraud syndicates in India (phishing, investment scams, digital arrest schemes, fake loan APK extortion) exploit the instant settlement of UPI and IMPS. Stolen funds are rapidly fragmented across multiple layers of mule accounts (Layer 1 $\rightarrow$ Layer 2 $\rightarrow$ Consolidation Hubs) within minutes before being extracted as physical cash at automated teller machines (ATMs).
+FinTrace explores the following research and engineering objectives:
 
-### The Critical Challenges Faced by LEAs:
-- **Reactive Investigation Deficit**: Traditional bank logs arrive hours or days after physical cash extraction.
-- **The Golden Hour Gap**: The first 60 minutes after a fraud complaint are critical for fund recovery; delayed inter-bank coordination allows cash liquidation.
-- **Inter-State Jurisdictional Friction**: Syndicates operate across multiple states (e.g. Victim in Bengaluru, Call Center in Delhi/Mewat, Tech Infrastructure in Jamtara, Cashout in Mumbai), confounding single-jurisdiction investigators.
-- **Lack of Predictive Spatial Intelligence**: Law enforcement lacks automated tools to anticipate **which ATM corridors** and **at what time horizons** mules will attempt cash withdrawals.
+1. Represent financial transfers as connected account and transaction networks.
+2. Reconstruct multi-hop money trails to support case investigation.
+3. Identify structurally important accounts using graph measures such as degree and betweenness centrality.
+4. Rank candidate ATM locations using transaction, spatial, temporal, historical, and ATM-related features.
+5. Present analytical outputs through interactive graph and map visualizations.
+6. Maintain case notes and an application-level audit history to support review.
+7. Provide optional AI-assisted summaries grounded in the case information supplied to the application.
 
-### The CyberTrace AI Solution:
-CyberTrace AI delivers a unified predictive cybercrime intelligence workstation combining:
-1. **Learned ML Candidate Ranking**: Gradient Boosting ensemble with Sigmoid Platt probability calibration scoring candidate ATM corridors.
-2. **Leakage-Safe Walk-Forward Benchmarks**: Validated chronological evaluation demonstrating **Precision@5 of 100%** and **MRR of 0.828** over historical and proximity baselines.
-3. **CFCFRMS Real-Time Lien-Marking Queue**: Empowers Bank Nodal Officers to execute Section 102 CrPC debit freezes and disarm targeted ATM cash dispensers.
-4. **National I4C Inter-State Operations Desk**: Visualizes cross-state money trails and broadcasts multi-jurisdictional Section 91 CrPC notices.
-5. **Tamper-Evident Consortium Blockchain**: Immutable SHA-256 block ledger preserving chain-of-custody proof for judicial admissibility.
+## Key capabilities
+
+### 1. Complaint intake and case workflow
+
+- Register and view cyber-fraud complaints.
+- Track complaint status and associated investigation records.
+- Provide a citizen-facing complaint interface and investigator-facing workflow.
+- Display seeded example cases for development and demonstration.
+
+### 2. Multi-hop transaction analysis
+
+- Retrieve transactions associated with a complaint.
+- Represent account relationships as a directed network.
+- Visualize transaction paths and connected accounts.
+- Calculate network indicators, including in-degree, out-degree, and betweenness centrality.
+
+### 3. Predictive ATM candidate ranking
+
+- Generate a feature vector for each complaint and candidate ATM pair.
+- Rank candidate locations using the Python machine-learning pipeline.
+- Return candidate scores and supporting feature information where available.
+- Use a heuristic fallback path if the Python prediction process cannot run.
+
+### 4. Geospatial visualization
+
+- Display candidate ATM locations and relevant case context on an interactive map.
+- Use Leaflet with map tiles from OpenStreetMap.
+- Support spatial exploration of candidate locations and risk-related information.
+
+### 5. Alerts, investigations, and audit history
+
+- View and update investigation records.
+- Create and update application alerts.
+- Record selected case actions in an application-level audit history.
+- Use SHA-256-linked record structures in the local audit-ledger implementation.
+
+The audit implementation is an application prototype. It should not be interpreted as a deployed distributed blockchain, an independently certified evidence-preservation service, or a guarantee of legal admissibility.
+
+### 6. AI-assisted investigation support
+
+- Optionally connect the application to the Google Gemini API.
+- Generate case summaries and answer case-context questions.
+- Retain a deterministic fallback path when an API key is not configured.
+
+AI-generated content is advisory and must be checked by a human reviewer.
 
 ---
 
-## 2. Platform Architecture & Data Flow
+## System architecture
 
+The current prototype uses a React client, an Express API, and a Python machine-learning process.
+
+```text
+                +-----------------------------+
+                |       FinTrace Client       |
+                | React / TypeScript / Vite   |
+                +--------------+--------------+
+                               |
+                         HTTP / REST
+                               |
+                +--------------v--------------+
+                |       Express Backend       |
+                | Complaint and case workflow |
+                | Transaction and alert APIs  |
+                +------+----------------+-----+
+                       |                |
+              +--------v-------+  +-----v----------------+
+              | Graph Analysis |  | Prediction Orchestrator|
+              | Account network|  | Python process bridge |
+              +----------------+  +----------+------------+
+                                             |
+                                  +----------v-----------+
+                                  | Python ML Pipeline   |
+                                  | Feature extraction   |
+                                  | Candidate ATM ranker |
+                                  | Hazard classification|
+                                  +----------------------+
+
+                +-----------------------------+
+                | Visualization and Support   |
+                | React Flow / Leaflet        |
+                | Optional Gemini integration|
+                | Application audit history   |
+                +-----------------------------+
 ```
-┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                     CYBERTRACE AI PLATFORM                                      │
-└─────────────────────────────────────────────────────────────────────────────────────────────────┘
-                                                 │
- ┌───────────────────────────────────────────────┼───────────────────────────────────────────────┐
- ▼                                               ▼                                               ▼
-┌─────────────────────────────┐    ┌─────────────────────────────┐    ┌─────────────────────────────┐
-│      INGESTION & STREAM     │    │     ANALYTICS & ML CORE     │    │    STAKEHOLDER VIEWPORTS    │
-├─────────────────────────────┤    ├─────────────────────────────┤    ├─────────────────────────────┤
-│ • NCRP 1930 Citizen Feeds   │───►│ • Multi-Hop BFS DAG Tracing │───►│ • LEA Investigator Console  │
-│ • Bank UPI/IMPS Core Rails  │    │ • Betweenness Centrality    │    │ • Bank Nodal (CFCFRMS Desk) │
-│ • Multi-Scenario Simulator: │    │ • 15-Feature ML Vectorizer  │    │ • National I4C Coordinator  │
-│   - Stable Urban Hotspots   │    │ • Calibrated ML Ranker      │    │ • Police PCR Field Dispatch │
-│   - High-Velocity Bursts    │    │ • Temporal Hazard Horizon   │    │ • CrPC Section 91/102 Desk  │
-│   - Cold-Start Locations    │    │ • Gemini 3.8 Forensic Agent │    │ • Bharat-Chain Block Ledger │
-└─────────────────────────────┘    └─────────────────────────────┘    └─────────────────────────────┘
-```
 
-### Architectural Highlights:
-- **Presentation Tier**: Built on React 19, TypeScript 5+, Tailwind CSS v4 (Impeccable Operate design system), Leaflet GIS mapping, and `@xyflow/react` directed acyclic graph visualization.
-- **Machine Learning Tier**: Offline-trained `GradientBoostingClassifier` with Sigmoid calibration, feature extractors, and automated walk-forward test suites under `ml/`.
-- **Backend API Tier**: Express RESTful server exposing live endpoints for complaints, network analysis, ML ranking inference, simulator scenarios, and audit records under `server.ts`.
-- **Consortium Ledger Tier**: Local SHA-256 Merkle-linked blockchain maintaining cryptographically tamper-evident investigation logs.
+**Figure 1.** High-level architecture of the current FinTrace prototype.
+
+### Architecture notes
+
+- The frontend is served through the Vite development integration in the Express application.
+- The backend currently initializes its main complaint, account, transaction, ATM, withdrawal, prediction, alert, investigation, and audit collections from seeded in-memory data.
+- The prediction API invokes the Python script and can fall back to a TypeScript heuristic prediction path.
+- The optional Gemini integration is configured through an environment variable.
+- Persistent database deployment and live integrations with banks or law-enforcement systems are not established by the current in-memory prototype.
 
 ---
 
-## 3. Core Modules & Operational Desks
+## Technology stack
 
-### 1. Executive Command Overview
-- Unified Intelligence Ribbon displaying real-time metrics: Active Cases, Defrauded Capital, Intercepted Volume, High-Risk Alerts, and Monitored Corridors.
-- Crime Category Breakdown (UPI Fraud, Investment Schemes, Digital Arrest, Phishing).
-- 1-Click Primary Demonstration Scenario launcher (`CYBER-2026-0842`).
-
-### 2. Bank Nodal Officer Desk (CFCFRMS / S.102 CrPC)
-- **Real-Time Lien Queue**: Citizen Financial Cyber Fraud Reporting and Management System (CFCFRMS) integration queue under Section 102 CrPC.
-- **Instant Actions**: One-click "Mark Lien" and "Debit Freeze" on suspect beneficiary accounts.
-- **ATM Cash-Kill Recommendations**: Tactical recommendations to reduce withdrawal limits or hold cash dispensers at high-risk ATMs predicted by the ML engine.
-- **Compliance Export**: 1-click generation of statutory CFCFRMS Compliance Certificates for banking audit compliance.
-
-### 3. National I4C Coordinator Desk (Inter-State Flow)
-- **State-to-State Fund Flow Corridors**: Tracks multi-jurisdictional money trails spanning originating victim states, smurfing transit hubs, and exit liquidation states (e.g. Karnataka $\leftrightarrow$ Jharkhand $\leftrightarrow$ Delhi $\leftrightarrow$ Maharashtra).
-- **Syndicate Threat Matrix**: Ranks active criminal collectives by volume, active accounts, and identified mules with severity classifications.
-- **Multi-State Police Broadcast**: Direct alert transmission to State Cyber Cell Nodal Officers via the I4C gateway.
-- **National Hotspot Index**: Visual density tracker across telecom BTS towers and mule card issuance clusters.
-
-### 4. NCRP Incident Intake & Triage
-- Aligned with India's National Cyber Crime Reporting Portal (NCRP) and citizen helpline 1930.
-- Search, filter by crime category, risk tier, status, and suspected bank.
-- Case registration modal auto-generating unique complaint numbers, investigator assignment, and initial immutable audit log entries.
-
-### 5. Multi-Hop Money Trail & Layering Visualizer
-- Reconstructs fund movements across Layer 1 mules, Layer 2 transit nodes, and Layer 3 cashout aggregation accounts.
-- Calculates inter-hop velocity and latency between bank transfers.
-- Immediate Section 102 CrPC freeze trigger buttons with live audit log updates.
-
-### 6. Mule Network Topology & Centrality Analytics
-- Interactive canvas powered by React Flow with custom institutional nodes.
-- Graph analytics computing in-degree, out-degree, and betweenness centrality.
-- Pinpoints cash consolidation hubs versus pass-through smurfing mules.
-
-### 7. Machine Learning ATM Withdrawal Predictor
-- Powered by the trained Python Gradient Boosting Ranker (`ml/predict.py`).
-- Returns calibrated probability $P(Y=1 \mid X)$, match confidence score (15–96%), and estimated distance for all candidate ATMs.
-- **Explainable Factor Attributions**: Transparent breakdown showing exact factor impacts (CCTV Security Health, Historical Syndicate Footprint, Corridor Proximity, Cash Liquidation Capacity).
-- **Multi-Horizon Temporal Hazard Distribution**: Forecasts time-to-cashout probabilities across $\le 30\text{m}$, $30\text{--}60\text{m}$, $60\text{--}180\text{m}$, and $> 180\text{m}$.
-
-### 8. Geospatial GIS & Heatmap Risk Visualizer
-- Interactive Leaflet OpenStreetMap view with tactical dark/light institutional styling.
-- **Dynamic Geospatial Heatmap**: Renders historical fraud density clusters across urban corridors.
-- Confidence radius geofence overlays ($500\text{m}$ to $2,000\text{m}$) around candidate ATMs.
-- Live police PCR patrol unit tracking with real-time status and estimated time of arrival (ETA).
-
-### 9. Real-Time Alert Dispatch & Patrol Coordination
-- Automated priority dispatch alerts triggered when risk scores cross the 70% threshold.
-- Assigns alerts to PCR field vans, Cyber Crime quick-reaction teams, or Bank Nodal Vigilance officers.
-- Multi-channel notification simulation across SMS, secure email, and mobile terminal webhooks.
-
-### 10. Investigation Casefile & Legal Freezes
-- Formal human-in-the-loop decision console.
-- Statutory actions: Approve Field Surveillance, Issue Section 91 CrPC CCTV Summons, Issue Section 102 CrPC Freezes, Escalate to State CID.
-- Chronological, tamper-evident investigator case notes.
-
-### 11. Court-Ready Evidentiary Dossier & FIR Generator
-- Official formatted First Information & Money-Trail Tracing Dossier.
-- Printable court-admissible layout with full chain-of-custody metadata, transaction ledgers, and forensic risk assessments.
-
-### 12. Bharat-Chain Consortium Forensic Ledger
-- Local consortium blockchain explorer with SHA-256 block hashing and Merkle tree roots.
-- Records all statutory legal summons, freeze commitments, and prediction footprints.
-- Includes an interactive cryptographic integrity verification tool to detect tampered records.
-
-### 13. AI Forensic Copilot (Gemini 3.8 Flash)
-- Grounded contextual intelligence powered by Google Gemini 3.8 Flash SDK.
-- Auto-generates structured 3-part executive summaries, money laundering modus operandi, and priority investigative recommendations.
-- Interactive forensic interrogation drawer with deterministic offline fallback when no API key is supplied.
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite |
+| Styling | Tailwind CSS |
+| Backend | Node.js, Express |
+| Machine learning | Python, scikit-learn, NumPy |
+| Graph visualization | `@xyflow/react` |
+| Maps | Leaflet, OpenStreetMap |
+| Charts and interface | Recharts, Lucide React |
+| AI assistance | Google GenAI SDK (optional) |
+| Audit integrity primitives | SHA-256 hashing |
 
 ---
 
-## 4. Machine Learning & Leakage-Safe Evaluation Suite
+## Machine-learning approach
 
-The platform replaces heuristic rules with an offline-trained, walk-forward validated Machine Learning ranker.
+The ATM candidate-ranking pipeline is implemented under `ml/`.
 
-### Feature Engineering Pipeline (`ml/features.py`)
-Each $(Case, Candidate\_ATM)$ tuple is vectorized into a 15-dimensional feature space respecting strict time cutoffs $T$:
-1. `dist_to_incident_km`: Great-circle haversine distance between candidate ATM and incident location.
-2. `dist_to_mule_branch_km`: Distance to closest registered branch of involved mule accounts.
-3. `corridor_alignment_score`: Directional cosine similarity between fund velocity vector and ATM vector.
-4. `atm_fraud_hist_count`: Historical fraud withdrawal count prior to cutoff $T$ (zero future leakage).
-5. `atm_cashout_density_cluster`: Fraud frequency per square km within a 2km radius prior to cutoff $T$.
-6. `cctv_vulnerability_score`: Normalized score $(100 - \text{CCTV Health}) / 100$.
-7. `cash_reserve_ratio`: Ratio of available cash to maximum daily card limit.
-8. `is_24_7`: Indicator for on-street standalone access vs branch-attached machines.
-9. `log_fraud_amount`: Log-transformed stolen amount $\log_{10}(\text{Amount})$.
-10. `hop_count`: Number of transaction layering tiers.
-11. `velocity_rapid`: Binary indicator for rapid layering ($< 15\text{ mins}$ inter-hop).
-12. `hour_sin`, `hour_cos`: Cyclical diurnal components.
-13. `is_night_window`: Binary indicator for 22:00–06:00 cashout window.
-14. `mule_account_prior_atm_hits`: Frequency of the specific mule account at this ATM prior to cutoff $T$.
+### Feature engineering
 
-### Walk-Forward Chronological Validation Results (`ml/evaluate.py`)
-Evaluated across a strictly future, out-of-time test set (Train: 65%, Val: 15%, Test: 20%) with zero temporal leakage:
+The feature extractor defines 15 inputs covering several categories:
 
-| Method / Baseline | Precision@1 | Precision@3 | Precision@5 | Precision@10 | MRR | Mean Rank |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Random Baseline** | 0.0% | 12.9% | 38.7% | 67.7% | 0.1785 | #8.00 |
-| **Spatial Proximity Baseline** | 16.1% | 51.6% | 74.2% | 100.0% | 0.4312 | #3.39 |
-| **Historical Hotspot Baseline** | 58.1% | 83.9% | 96.8% | 100.0% | 0.7172 | #2.03 |
-| **CyberTrace ML Ranker** | **67.7%** | **100.0%** | **100.0%** | **100.0%** | **0.8280** | **#1.39** |
+- **Spatial:** distance from the incident and suspected mule branch; corridor alignment.
+- **Historical:** prior ATM withdrawal counts and local cash-out density.
+- **ATM characteristics:** CCTV vulnerability, cash-reserve ratio, and 24-hour availability.
+- **Transaction context:** reported fraud amount, transaction-hop count, and rapid-velocity indicator.
+- **Temporal:** cyclical hour encodings and a night-window indicator.
+- **Account history:** prior activity by the suspected account at a candidate ATM.
 
-- **Probability Calibration (Brier Score)**: `0.0307` (Optimal $\le 0.05$).
-- **Lead Time Before Cashout**: Median = **81 minutes** (Interquartile Range: 45m – 105m), providing ample operational lead time for police and banking intervention.
+Historical withdrawal records are filtered against the supplied cutoff timestamp in the feature extraction path. The use of a chronological split is intended to model prediction on later cases; the synthetic data-generation process and all feature provenance should still be independently audited before making a strict no-leakage claim.
+
+### Models
+
+The training code includes:
+
+- A `GradientBoostingClassifier` for candidate ATM classification.
+- Sigmoid probability calibration through `CalibratedClassifierCV`.
+- A `RandomForestClassifier` for lead-time bucket classification.
+- A TypeScript heuristic fallback used when the Python prediction process is unavailable.
+
+The candidate ranker orders ATMs by predicted positive-class probability. The temporal model uses four lead-time buckets: up to 30 minutes, 30–60 minutes, 60–180 minutes, and over 180 minutes.
 
 ---
 
-## 5. Controllable Synthetic Event Stream Simulator
+## Current benchmark
 
-To enable realistic testing under diverse operational conditions, `simulator/` provides a controllable multi-scenario event generator:
+The repository contains a generated benchmark of 150 synthetic cases, divided chronologically into 97 training cases, 22 validation cases, and 31 test cases. The evaluation compares the learned ranker with random ordering, spatial proximity, and historical-hotspot baselines.
 
-| Scenario | Primary Zone | Modus Operandi & Topology | Provenance Tag |
-|---|---|---|---|
-| `stable_hotspot` | Koramangala - BTM Layout | High-density urban cluster with recurring mule cashout footprints. | `source: "synthetic-stream"`, `scenarioId: "stable_hotspot"` |
-| `fraud_burst` | Indiranagar - Whitefield | Ultra-rapid layering ($< 5\text{m}$ inter-hop) with simultaneous cashouts across 4+ ATMs. | `source: "synthetic-stream"`, `scenarioId: "fraud_burst"` |
-| `cold_location` | Peenya - Yelahanka Industrial | Emerging corridor testing zero-shot generalization on ATMs with zero/low priors. | `source: "synthetic-stream"`, `scenarioId: "cold_location"` |
+| Method | Precision@1 | Precision@3 | Precision@5 | MRR | Mean rank |
+|---|---:|---:|---:|---:|---:|
+| Random baseline | 0.00% | 12.90% | 38.71% | 0.1785 | 8.00 |
+| Spatial proximity | 16.13% | 51.61% | 74.19% | 0.4312 | 3.39 |
+| Historical hotspot | 58.06% | 83.87% | 96.77% | 0.7172 | 2.03 |
+| FinTrace ML ranker | **67.74%** | **100.00%** | **100.00%** | **0.8280** | **1.39** |
 
----
+The stored evaluation report also records a Brier score of 0.0307 and a synthetic lead-time distribution with a median of 81 minutes (25th percentile: 45 minutes; 75th percentile: 105 minutes).
 
-## 6. Complete REST API Reference
-
-| Method | Endpoint | Description |
-|:---|:---|:---|
-| `GET` | `/api/health` | System health, database state, and Gemini configuration |
-| `POST` | `/api/v1/predict/rank` | **ML Candidate Ranking Engine**: returns calibrated probabilities, hazard distribution, and factor attributions |
-| `GET` | `/api/v1/simulator/scenarios` | Retrieve available simulator scenario definitions and metadata |
-| `POST` | `/api/v1/simulator/generate` | Generate and inject synthetic multi-hop event streams into live database |
-| `GET` | `/api/complaints` | Retrieve complaints with category, status, and text search |
-| `POST` | `/api/complaints` | Register a new cybercrime incident |
-| `GET` | `/api/complaints/:id` | Get complaint details |
-| `GET` | `/api/complaints/:id/transactions` | Retrieve all money trail transactions for a case |
-| `GET` | `/api/complaints/:id/network` | Compute graph nodes, edges, and centrality metrics |
-| `GET` | `/api/complaints/:id/withdrawals` | Retrieve associated ATM withdrawal history |
-| `POST` | `/api/complaints/:id/predict` | Trigger full prediction pipeline for a complaint |
-| `GET` | `/api/atms` | Retrieve ATM locations, cash levels, and CCTV telemetry |
-| `GET` | `/api/alerts` | Get real-time dispatch alerts |
-| `POST` | `/api/alerts` | Create new alert |
-| `PATCH` | `/api/alerts/:id` | Update alert status, assigned unit, or notes |
-| `GET` | `/api/investigations/:id` | Fetch investigation casefile |
-| `PATCH` | `/api/investigations/:id` | Record investigator decision and add forensic notes |
-| `GET` | `/api/audit` | Query cryptographic audit trail |
-| `POST` | `/api/ai/summarize` | Generate Gemini 3.8 Flash case summary |
-| `POST` | `/api/ai/ask` | Natural language case question answering |
+**How to interpret these results:** Precision@K in this evaluation is the proportion of test cases for which the simulator's designated candidate ATM appears within the top K ranked candidates. The benchmark is generated from the project's synthetic simulator and contains only 31 test cases. These figures describe performance on that generated benchmark; they do not establish real-world predictive accuracy, operational lead time, or performance on live bank data. The result should be reproduced and the simulator's label-generation and feature-cutoff logic reviewed before publication.
 
 ---
 
-## 7. Installation & Verification Guide
+## Data, privacy, and limitations
+
+- The included example complaints, accounts, transactions, withdrawals, and ATM records are seeded or generated application data. They must not be treated as real customer or bank records.
+- The current backend uses in-memory data stores for its primary application state. Data created during a session may be lost when the server restarts.
+- The current repository does not demonstrate a live connection to banking rails, the National Cyber Crime Reporting Portal, CFCFRMS, police dispatch systems, or production bank databases.
+- The audit ledger is a local application-level integrity mechanism, not a distributed blockchain network.
+- Predictions are candidate rankings for investigation support. They do not establish that an account holder committed an offence or that a particular ATM will be used.
+- The benchmark is synthetic and relatively small. Evaluation on independently sourced, appropriately governed data is required before making operational claims.
+- The system should be used with appropriate access controls, data minimization, retention policies, and human review if it is extended to real personal or financial data.
+
+---
+
+## Getting started
 
 ### Prerequisites
-- **Node.js** version 18.0.0 or higher
-- **Python** version 3.10 or higher (with `scikit-learn`, `numpy`, `pandas`)
-- **npm** version 9.0.0 or higher
 
-### Installation Steps
+- Node.js 18 or later
+- npm 9 or later
+- Python 3.10 or later
+- pip
 
-1. **Clone the Repository**:
-   ```bash
-   git clone https://github.com/sagr12004/cybertrace.git
-   cd cybertrace
-   ```
+### 1. Clone the repository
 
-2. **Install Frontend & Backend Dependencies**:
-   ```bash
-   npm install
-   ```
+```bash
+git clone https://github.com/sagr12004/cybertrace.git
+cd cybertrace
+```
 
-3. **Configure Environment Variables**:
-   ```bash
-   cp .env.example .env
-   ```
-   *(Optional)* Set your Google Gemini API key:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   PORT=3000
-   ```
+### 2. Install JavaScript dependencies
 
-4. **Train the ML Candidate Ranking Model**:
-   ```bash
-   python ml/train_ranker.py
-   ```
+```bash
+npm install
+```
 
-5. **Run the Full Unlazy Acceptance Verification Suite**:
-   ```bash
-   # Verify all 14 acceptance gates
-   node ../.agents/skills/unlazy/scripts/gate-check.mjs --status ../GATES.md
+### 3. Install Python dependencies
 
-   # Verify all 8 acceptance roadmap items
-   node ../scripts/verify-audit-roadmap.mjs
+```bash
+python -m pip install numpy scikit-learn
+```
 
-   # Run leakage-safe walk-forward ML evaluation
-   node ../scripts/verify-ml-evaluation.mjs
-   ```
+If your environment uses the Python launcher on Windows, you can use:
 
-6. **Start the Development Server**:
-   ```bash
-   npm run dev
-   ```
-   Open [http://localhost:3000](http://localhost:3000) in your web browser.
+```powershell
+py -m pip install numpy scikit-learn
+```
 
-7. **Build for Production**:
-   ```bash
-   npm run build
-   npm start
-   ```
+### 4. Configure environment variables
 
----
+Create a `.env` file in the project root:
 
-## 8. 5-Minute SIH Jury Demonstration Script
+```env
+PORT=3000
+GEMINI_API_KEY=
+```
 
-Follow this structured presentation flow during hackathon evaluations to showcase the full multi-agency scope:
+The Gemini API key is optional. Keep real API keys private and do not commit them to the repository.
 
-### Minute 1: Command Overview & Multi-Stakeholder Personas
-- Open [http://localhost:3000](http://localhost:3000). Show the **Unified Intelligence Ribbon** with live metrics.
-- Point out the **Stakeholder Viewport Switcher** in the top navigation bar:
-  - Explain how CyberTrace connects **Law Enforcement (LEA)**, **Bank Nodal Officers (CFCFRMS)**, and **National I4C Coordinators** on a single unified platform.
-- Click **"Demo Case"** to load `CYBER-2026-0842` (₹50,000 victim loss).
+### 5. Train the ranking model
 
-### Minute 2: Money Trail & Mule Topology
-- Switch to **Layering & Transactions**. Highlight the rapid inter-hop velocity ($< 4\text{ mins}$) into mule accounts `ACC-MULE-4089` and `ACC-MULE-4102`.
-- Open **Mule Network Topology**. Explain how the interactive DAG reveals `ACC-CASH-7721` as the high-betweenness cash consolidation hub.
+```bash
+python ml/train_ranker.py
+```
 
-### Minute 3: Machine Learning Prediction & Explainability
-- Navigate to **Withdrawal Predictor**.
-- Trigger the ML prediction engine. Point out:
-  - **Calibrated Probability**: 88.6% probability assigned to **PNB Off-site ATM BTM 2nd Stage**.
-  - **Local Factor Attributions**: Show exact percentage contributions (CCTV Vulnerability 30%, Syndicate Footprint 25%, Corridor Proximity 25%, Cash Capacity 20%).
-  - **Temporal Hazard Horizon**: $P(\le 30\text{m}) = 45\%$, indicating urgent golden hour intervention required.
+On Windows:
 
-### Minute 4: Bank Nodal Desk (CFCFRMS) & GIS Patrol Dispatch
-- Switch the Viewport to **Bank Nodal Officer (CFCFRMS Desk)**.
-- Demonstrate the **Section 102 CrPC Real-Time Lien Queue**. Click **"Mark Lien"** on `ACC-MULE-4011` (holding ₹85,000) and **"Hold Dispenser"** on the target ATM.
-- Switch to **GIS & Hotspot Map**. Toggle the geospatial heatmap layer showing cash extraction corridors, and click **"Dispatch Unit"** to alert Bengaluru South Cyber Patrol.
+```powershell
+py ml/train_ranker.py
+```
 
-### Minute 5: National I4C Desk & Court-Ready Report
-- Switch Viewport to **National I4C Coordinator**. Show the **State-to-State Fund Flow Corridors** (Karnataka $\leftrightarrow$ Jharkhand $\leftrightarrow$ Delhi) and click **"Broadcast Multi-State Alert"**.
-- Open **Police Dossier & Report** to show the formal printable FIR and money-trail audit record.
-- Open **AI Copilot Drawer** and prompt: *"Summarize the primary laundering modus operandi for this case."* Show real-time case-grounded forensic response.
+### 6. Start the application
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### 7. Build and run
+
+```bash
+npm run build
+npm start
+```
+
+### Useful scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the Express/Vite development application |
+| `npm run build` | Build the frontend |
+| `npm start` | Start the application server |
+| `npm run lint` | Run the TypeScript compiler check |
+| `npm test` | Run the configured citizen-suite tests |
+| `python ml/train_ranker.py` | Train and export the ML models |
+| `python ml/evaluate.py` | Run the synthetic ranking evaluation |
 
 ---
 
-## 9. Ethical Notice & Synthetic Data Provenance
+## API overview
 
-All complaints, account numbers, names, and transaction values presented in this application are **synthetic artifacts** generated by the CyberTrace Multi-Scenario Simulator for the Smart India Hackathon. They do not represent real-world bank records or ongoing judicial cases. All prediction outputs are intended strictly as decision-support leads requiring human officer verification.
+The Express backend currently exposes routes including:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Application health and configuration status |
+| GET, POST | `/api/complaints` | List and register complaints |
+| GET | `/api/complaints/:id` | Retrieve a complaint |
+| GET | `/api/complaints/:id/transactions` | Retrieve complaint-related transactions |
+| GET | `/api/complaints/:id/network` | Compute the account network |
+| GET | `/api/complaints/:id/withdrawals` | Retrieve related withdrawal records |
+| POST | `/api/v1/predict/rank` | Rank candidate ATMs |
+| GET | `/api/alerts` | Retrieve application alerts |
+| GET | `/api/audit` | Retrieve application audit records |
+| POST | `/api/ai/summarize` | Request an AI-assisted case summary |
+| POST | `/api/ai/ask` | Ask a case-context question |
+
+These endpoints operate on the current prototype's application data and configured integrations. They are not external institutional interfaces.
+
+---
+
+## Research direction
+
+The current research direction is to evaluate whether graph-derived transaction context and spatial, temporal, historical, and ATM-related features can improve the ranking of candidate cash-out locations in a synthetic multi-hop fraud scenario.
+
+Planned research extensions include:
+
+- Independent validation using appropriately licensed and documented datasets.
+- Ablation studies to measure the contribution of feature groups.
+- Robustness tests across different simulator scenarios and random seeds.
+- Calibration and ranking evaluation with confidence intervals.
+- Better temporal validation and an explicit audit of feature/label generation.
+- Persistent storage and access-control design.
+- Further study of explainability and investigator feedback.
+
+Research claims should be limited to experiments that have been implemented, reproduced, and documented.
+
+---
+
+## Repository structure
+
+```text
+cybertrace/
+├── ml/
+│   ├── dataset.py
+│   ├── evaluate.py
+│   ├── features.py
+│   ├── predict.py
+│   ├── train_ranker.py
+│   └── evaluation_report.json
+├── simulator/
+├── src/
+│   ├── data/
+│   ├── server/
+│   ├── types/
+│   └── utils/
+├── tests/
+├── server.ts
+├── package.json
+└── README.md
+```
+
+The structure above highlights the main application areas; additional UI components and configuration files are omitted for readability.
+
+---
+
+## Contributing
+
+Contributions are welcome. For substantial changes:
+
+1. Describe the problem and intended change.
+2. Keep the frontend, backend, and ML pipeline modular.
+3. Document API contract changes.
+4. Add or update tests where practical.
+5. Record dataset provenance and evaluation procedures for ML changes.
+6. Avoid committing credentials, private data, or real financial records.
+
+## License
+
+No license has been confirmed in this README. Unless a license file is added to the repository, reuse and redistribution permissions should not be assumed.
