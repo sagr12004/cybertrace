@@ -1,9 +1,10 @@
 """
-CyberTrace AI - ML Feature Engineering Pipeline (SIH 2026 / PS 26184)
+FinTrace - ML Feature Engineering Pipeline
 Leakage-safe spatial, temporal, physical, and syndicate graph feature extraction.
 """
 
 import math
+from datetime import datetime
 from typing import Dict, Any, List, Tuple
 
 # Known reference coordinates for incident areas
@@ -119,7 +120,7 @@ def extract_features(
            (cutoff_time is None or w.get('timestamp', '') <= cutoff_time)
     ]
     atm_fraud_hist_count = float(len(prior_withdrawals)) if prior_withdrawals else float(candidate_atm.get('historicalFraudIncidentCount', 0))
-    atm_cashout_density_cluster = float(candidate_atm.get('clusterFraudDensity', min(atm_fraud_hist_count * 1.5, 25.0)))
+    atm_cashout_density_cluster = float(candidate_atm.get('clusterFraudDensity', 0.0))
     
     # 4. Physical / Security features
     cctv_health = float(candidate_atm.get('cctvHealthScore', candidate_atm.get('cctvHealth', 85)))
@@ -137,19 +138,25 @@ def extract_features(
     
     hop_count = float(len(transactions)) if transactions else 2.0
     
-    # Velocity check
+    # Velocity is derived from observed transaction timestamps, not a simulator flag.
     velocity_rapid = 0.0
-    if len(transactions) >= 2:
-        try:
-            # Check time diff between first and last txn
-            timestamps = sorted([t.get('transactionTimestamp', t.get('timestamp', '')) for t in transactions if t.get('transactionTimestamp') or t.get('timestamp')])
-            if len(timestamps) >= 2:
-                # If inter-hop is fast or flag provided
-                velocity_rapid = 1.0
-        except Exception:
-            velocity_rapid = 0.0
-    if complaint.get('rapidVelocity') is True:
-        velocity_rapid = 1.0
+    timestamps = []
+    for txn in transactions:
+        timestamp = txn.get('transactionTimestamp', txn.get('timestamp'))
+        if timestamp:
+            try:
+                timestamps.append(datetime.fromisoformat(str(timestamp).replace('Z', '+00:00')))
+            except ValueError:
+                continue
+    timestamps.sort()
+    if len(timestamps) >= 2:
+        gaps_seconds = [
+            (timestamps[i] - timestamps[i - 1]).total_seconds()
+            for i in range(1, len(timestamps))
+        ]
+        # The synthetic generator uses 2–6 minute hops for rapid sequences
+        # and 15–45 minute hops otherwise. A 10-minute threshold separates them.
+        velocity_rapid = 1.0 if all(0 <= gap <= 10 * 60 for gap in gaps_seconds) else 0.0
         
     # 6. Temporal Features
     complaint_hour = 14 # default afternoon
